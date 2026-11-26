@@ -937,15 +937,16 @@ function MapSurface.tile_pixel(self: MapSurface, i: number): number
 	local x = i % W
 	local fl = readu8(flags, i)
 	if band(fl, F_FALLOUT) ~= 0 and band(fl, F_FLOOD) ~= 0 then
-		-- (2026-11-26) floodwater: a muddy blue with ripples (hash noise), lighter crests now and then
+		-- (2026-11-26) floodwater: a muddy teal, lighter than the sea so the drowned land reads, with
+		-- diagonal ripples of foam and a little hash noise
 		local y = i // W
 		local h = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
 		h -= math.floor(h)
-		if h > 0.88 then
-			return pack(0.55 * 255, 0.68 * 255, 0.8 * 255, 255)
+		if (x + 2 * y) % 7 == 0 and h > 0.3 then
+			return pack(0.68 * 255, 0.8 * 255, 0.84 * 255, 255)
 		end
-		local nz = h * 0.06
-		return pack((0.2 + nz) * 255, (0.36 + nz) * 255, (0.55 + nz) * 255, 255)
+		local nz = h * 0.05
+		return pack((0.3 + nz) * 255, (0.46 + nz) * 255, (0.5 + nz) * 255, 255)
 	end
 	if band(fl, F_FALLOUT) ~= 0 then
 		-- scorched ground: ash grey (0.27, 0.26, 0.25) + hash noise * 0.08, a char-dark speck now and

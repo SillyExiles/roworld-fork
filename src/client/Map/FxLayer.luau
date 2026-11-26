@@ -169,13 +169,21 @@ FxLayer.BLIGHT_DONE_RING = 40
 FxLayer.WOLF_DUST = Color3.fromRGB(150, 130, 105)
 FxLayer.WOLF_BLOOD = Color3.fromRGB(170, 30, 30)
 FxLayer.WOLF_RUN_S = 1.0
-FxLayer.WOLF_SIZE = 1.25
+FxLayer.WOLF_SIZE = 1.1
 FxLayer.FLOOD_BLUE = Color3.fromRGB(70, 140, 230)
 FxLayer.FLOOD_FOAM = Color3.fromRGB(200, 230, 255)
 FxLayer.STARVE_AMBER = Color3.fromRGB(200, 140, 50)
 FxLayer.STARVE_SMOKE = Color3.fromRGB(120, 95, 70)
 FxLayer.TRAITOR_PURPLE = Color3.fromRGB(160, 70, 220)
 FxLayer.TRAITOR_GOLD = Color3.fromRGB(255, 215, 90)
+--- (2026-11-26) the wolves gallop (two frames, WOLF_FRAME_S each) three to a pack, WOLF_GAP full-size
+--- tiles apart; a siege camp is STARVE_TENTS tents STARVE_CAMP_R of the siege's radius from where it
+--- landed; TRAITOR_COINS coins of the stolen gold fly home.
+FxLayer.WOLF_FRAME_S = 0.12
+FxLayer.WOLF_GAP = 9
+FxLayer.STARVE_TENTS = 6
+FxLayer.STARVE_CAMP_R = 0.8
+FxLayer.TRAITOR_COINS = 8
 --- The debris a nuke leaves: the sprite, how far out (of the radius) and how many (radius x density)
 FxLayer.DEBRIS_PLAN = {
 	{ kind = "fire", factor = 1.0, density = 1 / 25 },
@@ -517,8 +525,7 @@ function FxLayer.nuke(self: any, kind: number, tile: number, radius: number)
 	end
 	-- (2026-11-26) the curses land without a blast: their own look (FxLayer.curse does the rest)
 	if Defs.CURSE_KINDS ~= nil and Defs.CURSE_KINDS[kind] then
-		self:curse_landed(kind, tile)
-		return
+		return -- (their landing comes with Ev.CURSE: FxLayer.curse)
 	end
 	if kind == Defs.N_PLAGUE then
 		self:plague_cloud(tile, FxLayer.PLAGUE_PUFFS, 6.0)
@@ -772,8 +779,9 @@ function FxLayer.blight(self: any, _victim: number, rid: number, origin: number,
 	end
 end
 
---- (2026-11-26) `n` puffs of smoke tinted `col` around `tile` (spread `spread` tiles), for `life` s.
-function FxLayer.puffs(self: any, tile: number, n: number, spread: number, life: number, col: Color3)
+--- (2026-11-26) `n` puffs of smoke tinted `col` around `tile` (spread `spread` tiles), for `life` s;
+--- `small`: only the small puffs (a wolf's dust, spray: the big ones hid what raised them).
+function FxLayer.puffs(self: any, tile: number, n: number, spread: number, life: number, col: Color3, small: boolean?)
 	local st = self._state
 	if st == nil or tile < 0 then
 		return
@@ -793,7 +801,7 @@ function FxLayer.puffs(self: any, tile: number, n: number, spread: number, life:
 			u = u0 + math.cos(ang) * d,
 			v = v0 + math.sin(ang) * d,
 			t0 = now + FxLayer.seeded_random(seed + 0x30000) * 0.4,
-			row = FxLayer.BURSTS[if i % 3 == 0 then "smoke" else "big_smoke"],
+			row = FxLayer.BURSTS[if small or i % 3 == 0 then "smoke" else "big_smoke"],
 			life = life,
 			fade_in = 0.15,
 			fade_out = 0.6,
@@ -802,46 +810,162 @@ function FxLayer.puffs(self: any, tile: number, n: number, spread: number, life:
 	end
 end
 
---- (2026-11-26) A curse landing at `tile` (Core/SimCurses): the wolves' howl (a grey ring and dust),
---- the flood's breach (blue rings and spray), the siege's fires (amber), the traitors' plot (purple
---- and a glint of gold).
-function FxLayer.curse_landed(self: any, kind: number, tile: number)
+--- (2026-11-26) A sprite on the volley's pool (arrows_step): from (u0, v0) to (u1, v1) over [t0, t1],
+--- upright (`flat`), `size` x an arrow, its frames turning every `frame_s`, fading in over `fade_in` and
+--- out over `fade_out` seconds; `h`: the arc's height.
+function FxLayer.sprite(self: any, u0: number, v0: number, u1: number, v1: number, t0: number, t1: number, look: any)
+	if #self._arrows >= FxLayer.VOLLEY_MAX * 2 then
+		return
+	end
+	local frames = look.frames
+	table.insert(self._arrows, {
+		u0 = u0,
+		v0 = v0,
+		u1 = u1,
+		v1 = v1,
+		t0 = t0,
+		t1 = t1,
+		h = look.h or 0,
+		flat = true,
+		size = look.size or 1,
+		content = if frames == nil then SiegeArt.content_named(look.name) else nil,
+		frames = frames,
+		frame_s = look.frame_s or 0.12,
+		fade_in = look.fade_in or 0.12,
+		fade_out = look.fade_out,
+	})
+end
+
+--- The frames of sprite names `names` (SiegeData), as Content.
+local function frames_of(names: { string }): { any }?
+	local out = {}
+	for _, n in names do
+		local c = SiegeArt.content_named(n)
+		if c == nil then
+			return nil
+		end
+		table.insert(out, c)
+	end
+	return out
+end
+
+--- A ring at `tile` that starts `delay` seconds from now.
+local function ring_at(self: any, tile: number, r1: number, dur: number, col: Color3, delay: number)
+	add(self, tile, 0, r1, dur, col, false)
+	local fx = self._fx[#self._fx]
+	if fx ~= nil then
+		fx.t0 += delay
+	end
+end
+
+--- (2026-11-26) A curse landing at `tile` (Core/SimCurses, Ev.CURSE phase 0; `rest` its values):
+---   * the wolves: a howl (grey rings going out one after another), dust, and the packs bursting out;
+---   * the flood: the dikes burst (a great wave rises, three blue rings, spray);
+---   * the starvation siege: the besiegers' camp (tents round where it landed, their fires burning for
+---     the siege's whole time) and the Farms it burned going up in flames;
+---   * the traitors: a dagger strikes, purple smoke, and the gold they stole flies to whoever paid them.
+function FxLayer.curse_landed(self: any, kind: number, tile: number, rest: { number }?)
 	local st = self._state
 	if st == nil or tile < 0 then
 		return
 	end
+	local W = st.map.W or Defs.W
 	local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+	local u, v = tile % W + 0.5, tile // W + 0.5
+	local now = FrameClock.now()
+	rest = rest or {}
 	if kind == Defs.N_WOLVES then
-		add(self, tile, 0, 18 / k, 1.6, FxLayer.WOLF_DUST, false)
-		add(self, tile, 0, 9 / k, 1.0, FxLayer.WOLF_BLOOD, false)
-		self:puffs(tile, 6, 4, 2.5, FxLayer.WOLF_DUST)
+		for i = 0, 2 do
+			ring_at(self, tile, (14 + i * 8) / k, 1.4, if i == 1 then FxLayer.WOLF_BLOOD else FxLayer.WOLF_DUST, i * 0.25)
+		end
+		self:puffs(tile, 6, 5, 2.5, FxLayer.WOLF_DUST, true)
 	elseif kind == Defs.N_FLOOD then
-		add(self, tile, 0, 30 / k, 2.0, FxLayer.FLOOD_BLUE, false)
-		add(self, tile, 0, 16 / k, 1.3, FxLayer.FLOOD_FOAM, false)
-		self:puffs(tile, 8, 6, 2.5, FxLayer.FLOOD_FOAM)
+		self:sprite(u, v + 2 / k, u, v - 3 / k, now, now + 1.6, { name = "wave", size = 2.2, fade_out = 0.6 })
+		for i = 0, 2 do
+			ring_at(self, tile, (18 + i * 12) / k, 1.8, if i == 1 then FxLayer.FLOOD_FOAM else FxLayer.FLOOD_BLUE, i * 0.3)
+		end
+		self:puffs(tile, 10, 7, 2.5, FxLayer.FLOOD_FOAM)
 	elseif kind == Defs.N_STARVE then
-		add(self, tile, 0, 26 / k, 2.0, FxLayer.STARVE_AMBER, false)
-		self:puffs(tile, 10, 10, 5.0, FxLayer.STARVE_SMOKE)
-		local W = st.map.W or Defs.W
-		self:burst("building", tile % W + 0.5, tile // W + 0.5)
+		ring_at(self, tile, 26 / k, 2.0, FxLayer.STARVE_AMBER, 0)
+		-- (the camp: STARVE_TENTS tents round where it landed, until the siege lifts)
+		local until_tick = rest[1] or 0
+		local secs = math.clamp((until_tick - (tonumber(st.tick) or 0)) / Defs.TICK_RATE, 5, 120)
+		local _, outer = (self.view.view_rules or Rules).nuke_radii(Defs.N_STARVE)
+		local rr = math.max(4, outer * FxLayer.STARVE_CAMP_R)
+		for i = 1, FxLayer.STARVE_TENTS do
+			local a = (i - 1) * math.pi * 2 / FxLayer.STARVE_TENTS + 0.3
+			local tu, tv = u + math.cos(a) * rr, v + math.sin(a) * rr * 0.8
+			self:sprite(tu, tv, tu, tv, now + i * 0.08, now + secs, { name = "tent", size = 1.1, fade_in = 0.4, fade_out = 1.0 })
+			if #self._debris < FxLayer.DEBRIS_MAX then
+				table.insert(self._debris, {
+					u = tu + 1.2 / k,
+					v = tv + 1.0 / k,
+					t0 = now + 0.3,
+					row = FxLayer.BURSTS.fire,
+					life = secs,
+					fade_in = 0.2,
+					fade_out = 1.0,
+				})
+			end
+		end
+		-- (the Farms it burned)
+		for i = 3, #rest do
+			local f = rest[i]
+			if f >= 0 then
+				self:burst("building", f % W + 0.5, f // W + 0.5)
+				self:puffs(f, 3, 1.5, 4.0, FxLayer.STARVE_SMOKE)
+			end
+		end
+		self:puffs(tile, 6, 8, 5.0, FxLayer.STARVE_SMOKE, true)
 	elseif kind == Defs.N_TRAITOR then
-		add(self, tile, 0, 22 / k, 1.8, FxLayer.TRAITOR_PURPLE, false)
-		add(self, tile, 0, 8 / k, 1.0, FxLayer.TRAITOR_GOLD, true)
-		self:puffs(tile, 5, 3, 2.5, FxLayer.TRAITOR_PURPLE)
+		-- (a dagger falls and strikes)
+		self:sprite(u, v - 7 / k, u, v, now, now + 0.35, { name = "dagger", size = 1.6, fade_in = 0.05 })
+		self:sprite(u, v, u, v, now + 0.35, now + 1.3, { name = "dagger", size = 1.6, fade_in = 0.01, fade_out = 0.6 })
+		ring_at(self, tile, 22 / k, 1.6, FxLayer.TRAITOR_PURPLE, 0.35)
+		ring_at(self, tile, 9 / k, 0.9, FxLayer.TRAITOR_GOLD, 0.35)
+		self:puffs(tile, 5, 4, 3.0, FxLayer.TRAITOR_PURPLE, true)
+		-- (the gold they stole, flying to whoever paid them)
+		local stolen, src = rest[1] or 0, rest[2] or 0
+		local o = if src > 0 then st:get_owner(src) else nil
+		local home = if o ~= nil then tonumber(o.spawn_tile) or -1 else -1
+		if stolen > 0 and home >= 0 then
+			local hu, hv = home % W + 0.5, home // W + 0.5
+			local len = math.sqrt((hu - u) ^ 2 + (hv - v) ^ 2)
+			local fly = math.clamp(len / 60, 0.8, 2.2)
+			for i = 1, FxLayer.TRAITOR_COINS do
+				local j = (FxLayer.seeded_random(tile * 17 + i) - 0.5) * 6 / k
+				local t0 = now + 0.4 + i * 0.06
+				self:sprite(u + j, v + j * 0.5, hu, hv, t0, t0 + fly, {
+					name = "coin",
+					size = 0.7,
+					h = math.clamp(len * 0.25, 0, math.max(0, (v + hv) * 0.5 - 1)),
+					fade_in = 0.1,
+					fade_out = 0.2,
+				})
+			end
+		end
 	end
 	local cam = self.view.rig
 	local x, y = cam:tile_to_screen(tile)
 	if cam:on_screen(x, y, 200) then
-		cam:add_shake(if kind == Defs.N_FLOOD then 0.3 else 0.12)
+		cam:add_shake(if kind == Defs.N_FLOOD then 0.35 else 0.15)
 	end
 end
 
---- (2026-11-26) A curse's step (GameState.curse_fx; Core/SimCurses, Ev.CURSE): a wolf pack runs from
---- its last tile (`rest[1]`) to `tile`, raising dust and blood; a flood's water reaches `rest`; the
---- traitors' province takes `rest` (after the free nation's id); a siege's end. Phase 2: it is over.
+--- (2026-11-26) A curse landed, moved on or ended (GameState.curse_fx; Core/SimCurses, Ev.CURSE):
+---   * a wolf pack runs from its last tile (`rest[1]`) to `tile`: three wolves at a gallop (two frames,
+---     facing the way they run), dust, and where they bite, claw marks and blood;
+---   * a flood's water reaches the tiles in `rest`: a wave curls over each, blue rings and spray;
+---   * the traitors' province takes the tiles in `rest` (after the free nation's id): purple rings; when
+---     it is free, its banner rises.
+--- Phase 0 is the landing (curse_landed), 2 the end.
 function FxLayer.curse(self: any, _uid: number, kind: number, _victim: number, phase: number, tile: number, rest: { number })
 	local st = self._state
 	if st == nil then
+		return
+	end
+	if phase == 0 then
+		self:curse_landed(kind, tile, rest)
 		return
 	end
 	local W = st.map.W or Defs.W
@@ -852,30 +976,45 @@ function FxLayer.curse(self: any, _uid: number, kind: number, _victim: number, p
 			return
 		end
 		local from = rest[1] or tile
-		if from >= 0 and from ~= tile and #self._arrows < FxLayer.VOLLEY_MAX then
-			table.insert(self._arrows, {
-				u0 = from % W + 0.5,
-				v0 = from // W + 0.5,
-				u1 = tile % W + 0.5,
-				v1 = tile // W + 0.5,
-				t0 = now,
-				t1 = now + FxLayer.WOLF_RUN_S,
-				h = 0,
-				flat = true,
-				size = FxLayer.WOLF_SIZE,
-				content = SiegeArt.content(Defs.N_WOLVES),
-			})
+		local u0, v0 = from % W + 0.5, from // W + 0.5
+		local u1, v1 = tile % W + 0.5, tile // W + 0.5
+		if from >= 0 and from ~= tile then
+			local dx, dy = u1 - u0, v1 - v0
+			local len = math.max(math.sqrt(dx * dx + dy * dy), 0.01)
+			local nx, ny = -dy / len, dx / len
+			local left = dx < 0
+			local frames = frames_of(if left then { "wolf_l", "wolf2_l" } else { "wolf", "wolf2" })
+			if frames ~= nil then
+				local off = FxLayer.WOLF_GAP / k
+				-- (the leader, then two at its flanks a little behind)
+				for i, o in { { 0, 0 }, { -1, 1 }, { -1, -1 } } do
+					local bu, bv = dx / len * off * o[1], dy / len * off * o[1]
+					local su, sv = bu + nx * off * o[2] * 0.8, bv + ny * off * o[2] * 0.8
+					local t0 = now + (i - 1) * 0.07
+					self:sprite(u0 + su, v0 + sv, u1 + su, v1 + sv, t0, t0 + FxLayer.WOLF_RUN_S, {
+						frames = frames,
+						frame_s = FxLayer.WOLF_FRAME_S,
+						size = if i == 1 then FxLayer.WOLF_SIZE else FxLayer.WOLF_SIZE * 0.85,
+						fade_in = 0.1,
+					})
+				end
+			end
 		end
-		self:puffs(tile, 1, 1.5, 1.6, FxLayer.WOLF_DUST)
-		if (rest[2] or 0) == 1 or FxLayer.seeded_random(tile) < 0.35 then
-			add(self, tile, 0, 5 / k, 0.7, FxLayer.WOLF_BLOOD, false)
+		self:puffs(from, 1, 2, 1.4, FxLayer.WOLF_DUST, true)
+		-- (where they bit, as they leave it: claw marks and blood)
+		if from >= 0 and ((rest[2] or 0) == 1 or FxLayer.seeded_random(tile) < 0.35) then
+			self:sprite(u0, v0, u0, v0, now + 0.1, now + 1.3, { name = "claw", size = 0.8, fade_in = 0.05, fade_out = 0.6 })
+			add(self, from, 0, 5 / k, 0.7, FxLayer.WOLF_BLOOD, false)
 		end
 	elseif kind == Defs.N_FLOOD then
 		for i, t in rest do
 			if t >= 0 then
-				add(self, t, 0, 6 / k, 1.0, FxLayer.FLOOD_BLUE, false)
+				local u, v = t % W + 0.5, t // W + 0.5
+				local d = FxLayer.seeded_random(t + i) * 0.3
+				self:sprite(u, v + 1 / k, u, v - 1.5 / k, now + d, now + d + 1.3, { name = "wave", size = 0.9, fade_in = 0.2, fade_out = 0.5 })
+				ring_at(self, t, 7 / k, 1.0, FxLayer.FLOOD_BLUE, d)
 				if i % 2 == 1 then
-					self:puffs(t, 1, 1.5, 1.5, FxLayer.FLOOD_FOAM)
+					self:puffs(t, 1, 1.5, 1.5, FxLayer.FLOOD_FOAM, true)
 				end
 			end
 		end
@@ -887,11 +1026,17 @@ function FxLayer.curse(self: any, _uid: number, kind: number, _victim: number, p
 			local t = rest[i]
 			if t >= 0 then
 				add(self, t, 0, 5 / k, 0.9, FxLayer.TRAITOR_PURPLE, false)
+				if i % 2 == 0 then
+					self:puffs(t, 1, 1.5, 2.0, FxLayer.TRAITOR_PURPLE, true)
+				end
 			end
 		end
 		if phase == 2 and tile >= 0 then
+			local u, v = tile % W + 0.5, tile // W + 0.5
 			add(self, tile, 0, 34 / k, 1.8, FxLayer.TRAITOR_PURPLE, false)
-			self:puffs(tile, 6, 5, 3.0, FxLayer.TRAITOR_PURPLE)
+			self:puffs(tile, 4, 5, 3.0, FxLayer.TRAITOR_PURPLE, true)
+			-- (the free nation's banner goes up)
+			self:sprite(u, v + 1 / k, u, v - 3 / k, now, now + 3.0, { name = "banner", size = 1.8, fade_in = 0.3, fade_out = 0.8 })
 		end
 	end
 end
@@ -1643,6 +1788,9 @@ local function arrows_step(self: any, cam: any, now: number)
 		list[keep] = a
 		-- (2026-11-26: a wolf pack runs on the same pool: its own sprite, size, upright: FxLayer.curse)
 		local c = a.content or content
+		if a.frames ~= nil and now >= a.t0 then
+			c = a.frames[math.floor((now - a.t0) / a.frame_s) % #a.frames + 1]
+		end
 		local w = if a.size ~= nil then w0 * a.size else w0
 		if now < a.t0 or c == nil then
 			continue
@@ -1686,7 +1834,23 @@ local function arrows_step(self: any, cam: any, now: number)
 			g.w = w
 			img.Size = UDim2.fromOffset(w, w)
 		end
-		img.ImageTransparency = if s < 0.06 then 1 - s / 0.06 else 0
+		-- (2026-11-26: a curse's sprites fade in and out over their own seconds)
+		local tr = 0
+		if a.fade_in ~= nil then
+			local age = now - a.t0
+			if age < a.fade_in then
+				tr = 1 - age / a.fade_in
+			end
+		elseif s < 0.06 then
+			tr = 1 - s / 0.06
+		end
+		if a.fade_out ~= nil then
+			local left = a.t1 - now
+			if left < a.fade_out then
+				tr = math.max(tr, 1 - left / a.fade_out)
+			end
+		end
+		img.ImageTransparency = tr
 	end
 	truncate(list, keep)
 	for j = n + 1, #pool do
@@ -1713,6 +1877,9 @@ function FxLayer.tick(self: any, _dt: number)
 		end
 		keep += 1
 		list[keep] = fx
+		if t < 0 then
+			continue -- (2026-11-26: one that starts a moment later: ring_at)
+		end
 		local x, y = cam:map_to_screen(fx.u, fx.v)
 		local e = 1 - (1 - t) ^ 3
 		local r = (fx.r0 + (fx.r1 - fx.r0) * e) * cam.scale

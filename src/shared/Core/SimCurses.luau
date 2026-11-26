@@ -16,8 +16,9 @@
 --     launcher's ally, and they bring the launcher a share of the treasury (SimNukes._blight_start,
 --     style "traitor").
 -- Every step is told to the clients as Ev.CURSE (uid, kind, victim, phase 0 landed / 1 step / 2 over,
--- tile, then the kind's own: a pack's last tile and number; tiles drowned; the siege's end tick; the
--- free nation and tiles it took): Map/FxLayer.curse draws them.
+-- tile, then the kind's own: a pack's last tile and number; tiles drowned; the siege's end tick, who laid
+-- it and the Farms it burned; the gold the traitors stole and who paid them, then the free nation and
+-- tiles it took): Map/FxLayer.curse draws them.
 
 local Defs = require("./Defs")
 local Ev = require("./Ev")
@@ -438,13 +439,18 @@ function SimCurses.install(C)
 		local r = math.ceil(outer)
 		local r2 = outer * outer
 		local burned = 0
+		local e = { Ev.CURSE, n.uid, N_STARVE, victim, SimCurses.LANDED, to, u, n.owner }
 		for _, s in self:structs_in_box(to, r, r, S_FARM) do
 			if not s.dead and s.owner == victim and self.range_d2(to, s.tile) <= r2 then
+				-- (the clients see the first few burn: Map/FxLayer.curse_landed)
+				if burned < 8 then
+					table.insert(e, s.tile)
+				end
 				self:destroy_struct(s)
 				burned += 1
 			end
 		end
-		self:ev({ Ev.CURSE, n.uid, N_STARVE, victim, SimCurses.LANDED, to, u, n.owner })
+		self:ev(e)
 		local o_name = self.o_name
 		self:msg(
 			victim,
@@ -514,7 +520,7 @@ function SimCurses.install(C)
 			share = Rules.TRAITOR_LAND_SHARE,
 			ticks = Rules.TRAITOR_LAND_TICKS,
 		})
-		self:ev({ Ev.CURSE, n.uid, N_TRAITOR, victim, SimCurses.LANDED, to, stolen })
+		self:ev({ Ev.CURSE, n.uid, N_TRAITOR, victim, SimCurses.LANDED, to, stolen, n.owner })
 		self:msg(victim, Defs.MSG_ALERT, string.format("Traitors bought by %s raise a province against you!", o_name[n.owner]))
 		if stolen > 0 then
 			self:msg(victim, Defs.MSG_BAD, string.format("The traitors fled with %s of your gold", NumberFormat.render_number(stolen)))
