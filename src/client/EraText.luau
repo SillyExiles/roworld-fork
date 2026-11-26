@@ -46,8 +46,8 @@ local function article_for(word: string): string
 	return if c == "a" or c == "e" or c == "i" or c == "o" or c == "u" then "an" else "a"
 end
 
-local function add(list: { { any } }, a: string, b: string, plain: boolean?)
-	table.insert(list, { a, b, plain })
+local function add(list: { { any } }, a: string, b: string, plain: boolean?, bare: boolean?)
+	table.insert(list, { a, b, plain, bare })
 end
 
 local function build(id: string?)
@@ -65,8 +65,11 @@ local function build(id: string?)
 	local seen: { [string]: boolean } = {}
 	for _, w in src do
 		local a, b, bp = w[1], w[2], w[3]
+		-- (2026-11-26) a name the same in the plural ("War Dogs", "Ides of March") takes no article:
+		-- "with a Wolf Pack" -> "with War Dogs"
+		local bare = bp ~= nil and bp == b
 		local forms = { { a, b }, { plural(a), bp or plural(b) } }
-		for _, f in forms do
+		for fi, f in forms do
 			local x, y = f[1], f[2]
 			local variants = { { x, y } }
 			-- lower case (not for acronyms like SAM / MIRV)
@@ -77,7 +80,7 @@ local function build(id: string?)
 			for _, v in variants do
 				if not seen[v[1]] then
 					seen[v[1]] = true
-					add(pairs_, v[1], v[2])
+					add(pairs_, v[1], v[2], nil, bare and fi == 1)
 				end
 			end
 		end
@@ -120,7 +123,7 @@ local function build(id: string?)
 			-- (a word's edges in ASCII only: a name in Cyrillic or ending in an accent is matched as it is)
 			pat = (if string.find(p[1], "^%w") then "%f[%w]" else "") .. e .. (if string.find(p[1], "%w$") then "%f[%W]" else ""),
 			repl = p[2],
-			art_new = article_for(p[2]),
+			art_new = if p[4] then "" else article_for(p[2]),
 		})
 	end
 end
@@ -142,6 +145,9 @@ function EraText.tr(s: string): string
 				if r.art ~= nil then
 					out = string.gsub(out, r.art, function(art: string)
 						table.insert(tokens, repl)
+						if art_new == "" then
+							return "\1" .. #tokens .. "\2"
+						end
 						local a = if string.sub(art, 1, 1) == "A" then (string.upper(string.sub(art_new, 1, 1)) .. string.sub(art_new, 2)) else art_new
 						return a .. " \1" .. #tokens .. "\2"
 					end)
