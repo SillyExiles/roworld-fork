@@ -1704,6 +1704,11 @@ if UICtx.IS_ROBLOX then
 		[K.Period] = 19,
 		-- (2026-11-07: the rain of fire arrows)
 		[K.Slash] = 20,
+		-- (2026-11-26: the curses: the wolf pack, the flood, the starvation siege, the traitors)
+		[K.Z] = 21,
+		[K.C] = 22,
+		[K.V] = 23,
+		[K.B] = 24,
 		[K.Seven] = 7,
 		[K.KeypadSeven] = 7,
 		[K.Eight] = 8,

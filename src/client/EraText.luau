@@ -19,7 +19,7 @@ local Lang = require(script.Parent:WaitForChild("Lang")) :: any
 
 local EraText = {}
 
-type Rule = { find: string, art: string, pat: string, repl: string, art_new: string }
+type Rule = { find: string, art: string?, pat: string, repl: string, art_new: string }
 
 local rules: { Rule } = {}
 local memo: { [string]: string } = {}
@@ -46,8 +46,8 @@ local function article_for(word: string): string
 	return if c == "a" or c == "e" or c == "i" or c == "o" or c == "u" then "an" else "a"
 end
 
-local function add(list: { { string } }, a: string, b: string)
-	table.insert(list, { a, b })
+local function add(list: { { any } }, a: string, b: string, plain: boolean?)
+	table.insert(list, { a, b, plain })
 end
 
 local function build(id: string?)
@@ -82,6 +82,33 @@ local function build(id: string?)
 			end
 		end
 	end
+	-- (2026-11-26) the era's names in the player's language: an era word with `pt` / `es` / `ru` names
+	-- ({ singular, plural }) puts them in place of the language's own name for the base word (its
+	-- translation, Lang), in every case. No English articles there.
+	local lc = Lang.code()
+	if era ~= nil and lc ~= "en" then
+		for _, w in era.words do
+			local names = w[lc]
+			if type(names) ~= "table" then
+				continue
+			end
+			local forms = { { Lang.tr(w[1]), names[1] }, { Lang.tr(plural(w[1])), names[2] or names[1] } }
+			for i, f in forms do
+				local x, y = f[1], f[2]
+				-- (no translation of the base word: the English rules above have it)
+				if x == (if i == 1 then w[1] else plural(w[1])) then
+					continue
+				end
+				local up = if type(Lang.upper) == "function" then Lang.upper else string.upper
+				for _, v in { { x, y }, { up(x), up(y) } } do
+					if not seen[v[1]] then
+						seen[v[1]] = true
+						add(pairs_, v[1], v[2], true)
+					end
+				end
+			end
+		end
+	end
 	table.sort(pairs_, function(p, q)
 		return #p[1] > #q[1]
 	end)
@@ -89,8 +116,9 @@ local function build(id: string?)
 		local e = esc(p[1])
 		table.insert(rules, {
 			find = p[1],
-			art = "%f[%a]([Aa]n?) " .. e .. "%f[%W]",
-			pat = "%f[%w]" .. e .. "%f[%W]",
+			art = if p[3] then nil else "%f[%a]([Aa]n?) " .. e .. "%f[%W]",
+			-- (a word's edges in ASCII only: a name in Cyrillic or ending in an accent is matched as it is)
+			pat = (if string.find(p[1], "^%w") then "%f[%w]" else "") .. e .. (if string.find(p[1], "%w$") then "%f[%W]" else ""),
 			repl = p[2],
 			art_new = article_for(p[2]),
 		})
@@ -104,17 +132,20 @@ function EraText.tr(s: string): string
 		return m
 	end
 	local out = s
-	if #rules > 0 and string.find(s, "%a%a") then
+	-- (2026-11-26: or letters beyond ASCII: an era's names in Russian)
+	if #rules > 0 and (string.find(s, "%a%a") or string.find(s, "[\128-\255]")) then
 		local tokens: { string } = {}
 		for _, r in rules do
 			if string.find(out, r.find, 1, true) then
 				local repl = r.repl
 				local art_new = r.art_new
-				out = string.gsub(out, r.art, function(art: string)
-					table.insert(tokens, repl)
-					local a = if string.sub(art, 1, 1) == "A" then (string.upper(string.sub(art_new, 1, 1)) .. string.sub(art_new, 2)) else art_new
-					return a .. " \1" .. #tokens .. "\2"
-				end)
+				if r.art ~= nil then
+					out = string.gsub(out, r.art, function(art: string)
+						table.insert(tokens, repl)
+						local a = if string.sub(art, 1, 1) == "A" then (string.upper(string.sub(art_new, 1, 1)) .. string.sub(art_new, 2)) else art_new
+						return a .. " \1" .. #tokens .. "\2"
+					end)
+				end
 				out = string.gsub(out, r.pat, function()
 					table.insert(tokens, repl)
 					return "\1" .. #tokens .. "\2"
@@ -205,6 +236,8 @@ function EraText.start()
 		relabel()
 	end)
 	Lang.on_change(function()
+		-- (2026-11-26: the era's names in the new language too)
+		build(Era.id())
 		redo()
 		relabel()
 	end)

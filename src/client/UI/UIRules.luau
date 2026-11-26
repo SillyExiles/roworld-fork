@@ -46,7 +46,8 @@ UIRules.NUKE_KINDS = { "atom", "hydrogen", "plague", "firerain", "wolves", "floo
 UIRules.CURSES = { wolves = true, flood = true, starve = true, traitor = true }
 --- Hotkeys 1..9, 0 in this order.
 UIRules.ACTIONS = { "city", "mine", "market", "port", "factory", "defense", "forge", "warship", "wall", "barracks", "farm", "temple", "palace", "university", "sam", "silo", "atom", "hydrogen", "plague", "firerain", "wolves", "flood", "starve", "traitor" }
-UIRules.HOTKEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/" }
+-- (2026-11-26: Z, C, V, B for the curses)
+UIRules.HOTKEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/", "Z", "C", "V", "B" }
 --- The Arsenal's kinds (Data/Arsenal: unlocked with Stars or Robux), in the order of its tray:
 --- structures, munitions launched like a nuke (the last two from their own structure: strikes), and
 --- the Reinforcements call. A locked one is offered in the Arsenal instead of doing anything.

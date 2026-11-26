@@ -547,8 +547,8 @@ Eras.list = {
 			{ "SAM Launcher", "Watchtower" },
 			{ "Atom Bomb", "Trebuchet Volley" },
 			{ "Hydrogen Bomb", "Naphtha Pots", "Naphtha Pots" },
-			{ "Plague", "Black Death", "Black Death" },
-			{ "plague", "Black Death", "Black Death" },
+			{ "Plague", "Black Death", "Black Death", pt = { "Peste Negra", "Pestes Negras" }, es = { "Peste Negra", "Pestes Negras" }, ru = { "Чёрная смерть", "Чёрная смерть" } },
+			{ "plague", "Black Death", "Black Death", pt = { "Peste Negra", "Pestes Negras" }, es = { "Peste Negra", "Pestes Negras" }, ru = { "Чёрная смерть", "Чёрная смерть" } },
 			{ "Silo", "Siege Camp" },
 			{ "SAM", "Watchtower" },
 			{ "Nuke", "Barrage" },
@@ -938,6 +938,109 @@ do
 			rules = ru.rules,
 			forge = ru.forge,
 		})
+	end
+end
+
+-- Empires Front (2026-11-26): the curses' names in each era (Core/SimCurses: the wolf pack, the flood, the
+-- starvation siege, the traitors), with the names the other languages show (`pt`, `es`, `ru`: singular,
+-- plural; EraText puts them in place of the language's own name). In an English sentence the lower-case
+-- name ("your wolf packs") reads the era's name too, capitalised (it is a name), but "flood" stays a
+-- word ("near enough to flood it").
+Eras.CURSE_WORDS = {
+	rome = {
+		{ "Wolf Pack", "War Dogs", "War Dogs", pt = { "Cães de Guerra", "Cães de Guerra" }, es = { "Perros de Guerra", "Perros de Guerra" }, ru = { "Боевые псы", "Боевые псы" } },
+		{ "Flood", "Tiber Flood", "Tiber Floods", pt = { "Cheia do Tibre", "Cheias do Tibre" }, es = { "Crecida del Tíber", "Crecidas del Tíber" }, ru = { "Разлив Тибра", "Разливы Тибра" } },
+		{ "Starvation Siege", "Circumvallation", "Circumvallations", pt = { "Circunvalação", "Circunvalações" }, es = { "Circunvalación", "Circunvalaciones" }, ru = { "Циркумвалляция", "Циркумвалляции" } },
+		{ "Traitor Plot", "Ides of March", "Ides of March", pt = { "Idos de Março", "Idos de Março" }, es = { "Idus de Marzo", "Idus de Marzo" }, ru = { "Мартовские иды", "Мартовские иды" } },
+	},
+	greece = {
+		{ "Wolf Pack", "Molossian Hounds", "Molossian Hounds", pt = { "Molossos", "Molossos" }, es = { "Molosos", "Molosos" }, ru = { "Молоссы", "Молоссы" } },
+		{ "Flood", "Wrath of Poseidon", "Wraths of Poseidon", pt = { "Fúria de Poseidon", "Fúrias de Poseidon" }, es = { "Ira de Poseidón", "Iras de Poseidón" }, ru = { "Гнев Посейдона", "Гнев Посейдона" } },
+		{ "Starvation Siege", "Grain Blockade", "Grain Blockades", pt = { "Bloqueio do Trigo", "Bloqueios do Trigo" }, es = { "Bloqueo del Grano", "Bloqueos del Grano" }, ru = { "Хлебная блокада", "Хлебные блокады" } },
+		{ "Traitor Plot", "Betrayal of Ephialtes", "Betrayals of Ephialtes", pt = { "Traição de Efialtes", "Traições de Efialtes" }, es = { "Traición de Efialtes", "Traiciones de Efialtes" }, ru = { "Предательство Эфиальта", "Предательства Эфиальта" } },
+	},
+	persia = {
+		{ "Wolf Pack", "Lion Pride", "Lion Prides", pt = { "Bando de Leões", "Bandos de Leões" }, es = { "Manada de Leones", "Manadas de Leones" }, ru = { "Львиный прайд", "Львиные прайды" } },
+		{ "Flood", "Burst Dams", "Burst Dams", pt = { "Represas Rompidas", "Represas Rompidas" }, es = { "Presas Rotas", "Presas Rotas" }, ru = { "Прорыв плотин", "Прорывы плотин" } },
+		{ "Starvation Siege", "Scorched Fields", "Scorched Fields", pt = { "Campos Queimados", "Campos Queimados" }, es = { "Campos Quemados", "Campos Quemados" }, ru = { "Выжженные поля", "Выжженные поля" } },
+		{ "Traitor Plot", "Satrap's Revolt", "Satraps' Revolts", pt = { "Revolta do Sátrapa", "Revoltas do Sátrapa" }, es = { "Revuelta del Sátrapa", "Revueltas del Sátrapa" }, ru = { "Мятеж сатрапа", "Мятежи сатрапов" } },
+	},
+	mali = {
+		{ "Wolf Pack", "Hyena Pack", "Hyena Packs", pt = { "Bando de Hienas", "Bandos de Hienas" }, es = { "Manada de Hienas", "Manadas de Hienas" }, ru = { "Стая гиен", "Стаи гиен" } },
+		{ "Flood", "Niger Flood", "Niger Floods", pt = { "Cheia do Níger", "Cheias do Níger" }, es = { "Crecida del Níger", "Crecidas del Níger" }, ru = { "Разлив Нигера", "Разливы Нигера" } },
+		{ "Starvation Siege", "Caravan Blockade", "Caravan Blockades", pt = { "Bloqueio das Caravanas", "Bloqueios das Caravanas" }, es = { "Bloqueo de Caravanas", "Bloqueos de Caravanas" }, ru = { "Блокада караванов", "Блокады караванов" } },
+		{ "Traitor Plot", "Court Intrigue", "Court Intrigues", pt = { "Intriga da Corte", "Intrigas da Corte" }, es = { "Intriga de la Corte", "Intrigas de la Corte" }, ru = { "Дворцовая интрига", "Дворцовые интриги" } },
+	},
+	inca = {
+		{ "Wolf Pack", "Puma Pack", "Puma Packs", pt = { "Bando de Pumas", "Bandos de Pumas" }, es = { "Manada de Pumas", "Manadas de Pumas" }, ru = { "Стая пум", "Стаи пум" } },
+		{ "Flood", "Andean Torrent", "Andean Torrents", pt = { "Torrente Andina", "Torrentes Andinas" }, es = { "Torrente Andino", "Torrentes Andinos" }, ru = { "Андский поток", "Андские потоки" } },
+		{ "Starvation Siege", "Storehouse Raid", "Storehouse Raids", pt = { "Saque dos Celeiros", "Saques dos Celeiros" }, es = { "Saqueo de los Graneros", "Saqueos de los Graneros" }, ru = { "Разорение амбаров", "Разорения амбаров" } },
+		{ "Traitor Plot", "War of the Brothers", "Wars of the Brothers", pt = { "Guerra dos Irmãos", "Guerras dos Irmãos" }, es = { "Guerra de los Hermanos", "Guerras de los Hermanos" }, ru = { "Братская война", "Братские войны" } },
+	},
+	aztec = {
+		{ "Wolf Pack", "Jaguar Pack", "Jaguar Packs", pt = { "Bando de Onças", "Bandos de Onças" }, es = { "Manada de Jaguares", "Manadas de Jaguares" }, ru = { "Стая ягуаров", "Стаи ягуаров" } },
+		{ "Flood", "Texcoco Flood", "Texcoco Floods", pt = { "Cheia de Texcoco", "Cheias de Texcoco" }, es = { "Inundación de Texcoco", "Inundaciones de Texcoco" }, ru = { "Потоп Тескоко", "Потопы Тескоко" } },
+		{ "Starvation Siege", "Causeway Blockade", "Causeway Blockades", pt = { "Bloqueio das Calçadas", "Bloqueios das Calçadas" }, es = { "Bloqueo de las Calzadas", "Bloqueos de las Calzadas" }, ru = { "Блокада насыпей", "Блокады насыпей" } },
+		{ "Traitor Plot", "Tlaxcalan Pact", "Tlaxcalan Pacts", pt = { "Pacto Tlaxcalteca", "Pactos Tlaxcaltecas" }, es = { "Pacto Tlaxcalteca", "Pactos Tlaxcaltecas" }, ru = { "Пакт тлашкальтеков", "Пакты тлашкальтеков" } },
+	},
+	mongol = {
+		{ "Wolf Pack", "Steppe Wolves", "Steppe Wolves", pt = { "Lobos da Estepe", "Lobos da Estepe" }, es = { "Lobos de la Estepa", "Lobos de la Estepa" }, ru = { "Степные волки", "Степные волки" } },
+		{ "Flood", "Diverted River", "Diverted Rivers", pt = { "Rio Desviado", "Rios Desviados" }, es = { "Río Desviado", "Ríos Desviados" }, ru = { "Отведённая река", "Отведённые реки" } },
+		{ "Starvation Siege", "Mongol Encirclement", "Mongol Encirclements", pt = { "Cerco Mongol", "Cercos Mongóis" }, es = { "Cerco Mongol", "Cercos Mongoles" }, ru = { "Монгольская осада", "Монгольские осады" } },
+		{ "Traitor Plot", "Bribed Khans", "Bribed Khans", pt = { "Cãs Subornados", "Cãs Subornados" }, es = { "Kanes Sobornados", "Kanes Sobornados" }, ru = { "Подкупленные ханы", "Подкупленные ханы" } },
+	},
+	ottoman = {
+		{ "Wolf Pack", "Grey Wolves", "Grey Wolves", pt = { "Lobos Cinzentos", "Lobos Cinzentos" }, es = { "Lobos Grises", "Lobos Grises" }, ru = { "Серые волки", "Серые волки" } },
+		{ "Flood", "Broken Dikes", "Broken Dikes", pt = { "Diques Rompidos", "Diques Rompidos" }, es = { "Diques Rotos", "Diques Rotos" }, ru = { "Прорыв дамб", "Прорывы дамб" } },
+		{ "Starvation Siege", "Great Siege", "Great Sieges", pt = { "Grande Cerco", "Grandes Cercos" }, es = { "Gran Asedio", "Grandes Asedios" }, ru = { "Великая осада", "Великие осады" } },
+		{ "Traitor Plot", "Janissary Revolt", "Janissary Revolts", pt = { "Revolta dos Janízaros", "Revoltas dos Janízaros" }, es = { "Revuelta Jenízara", "Revueltas Jenízaras" }, ru = { "Мятеж янычар", "Мятежи янычар" } },
+	},
+	japan = {
+		{ "Wolf Pack", "Mountain Wolves", "Mountain Wolves", pt = { "Lobos da Montanha", "Lobos da Montanha" }, es = { "Lobos de Montaña", "Lobos de Montaña" }, ru = { "Горные волки", "Горные волки" } },
+		{ "Flood", "Water Siege", "Water Sieges", pt = { "Cerco de Água", "Cercos de Água" }, es = { "Asedio de Agua", "Asedios de Agua" }, ru = { "Водная осада", "Водные осады" } },
+		{ "Starvation Siege", "Hyōrō-zeme", "Hyōrō-zeme", pt = { "Hyōrō-zeme", "Hyōrō-zeme" }, es = { "Hyōrō-zeme", "Hyōrō-zeme" }, ru = { "Хёро-дзэмэ", "Хёро-дзэмэ" } },
+		{ "Traitor Plot", "Shinobi Plot", "Shinobi Plots", pt = { "Trama Shinobi", "Tramas Shinobi" }, es = { "Complot Shinobi", "Complots Shinobi" }, ru = { "Заговор синоби", "Заговоры синоби" } },
+	},
+	china = {
+		{ "Wolf Pack", "Tiger Pack", "Tiger Packs", pt = { "Bando de Tigres", "Bandos de Tigres" }, es = { "Manada de Tigres", "Manadas de Tigres" }, ru = { "Стая тигров", "Стаи тигров" } },
+		{ "Flood", "Yellow River Breach", "Yellow River Breaches", pt = { "Rompimento do Rio Amarelo", "Rompimentos do Rio Amarelo" }, es = { "Ruptura del Río Amarillo", "Rupturas del Río Amarillo" }, ru = { "Прорыв Хуанхэ", "Прорывы Хуанхэ" } },
+		{ "Starvation Siege", "Granary Siege", "Granary Sieges", pt = { "Cerco aos Celeiros", "Cercos aos Celeiros" }, es = { "Asedio a los Graneros", "Asedios a los Graneros" }, ru = { "Осада житниц", "Осады житниц" } },
+		{ "Traitor Plot", "Eunuch Plot", "Eunuch Plots", pt = { "Trama dos Eunucos", "Tramas dos Eunucos" }, es = { "Complot de los Eunucos", "Complots de los Eunucos" }, ru = { "Заговор евнухов", "Заговоры евнухов" } },
+	},
+	russia = {
+		{ "Wolf Pack", "Siberian Wolves", "Siberian Wolves", pt = { "Lobos Siberianos", "Lobos Siberianos" }, es = { "Lobos Siberianos", "Lobos Siberianos" }, ru = { "Сибирские волки", "Сибирские волки" } },
+		{ "Flood", "Spring Thaw", "Spring Thaws", pt = { "Degelo", "Degelos" }, es = { "Deshielo", "Deshielos" }, ru = { "Половодье", "Половодья" } },
+		{ "Starvation Siege", "Winter Siege", "Winter Sieges", pt = { "Cerco de Inverno", "Cercos de Inverno" }, es = { "Asedio Invernal", "Asedios Invernales" }, ru = { "Зимняя осада", "Зимние осады" } },
+		{ "Traitor Plot", "Palace Coup", "Palace Coups", pt = { "Golpe de Palácio", "Golpes de Palácio" }, es = { "Golpe de Palacio", "Golpes de Palacio" }, ru = { "Дворцовый переворот", "Дворцовые перевороты" } },
+	},
+	britain = {
+		{ "Wolf Pack", "War Hounds", "War Hounds", pt = { "Cães de Guerra", "Cães de Guerra" }, es = { "Perros de Guerra", "Perros de Guerra" }, ru = { "Боевые псы", "Боевые псы" } },
+		{ "Flood", "Dam Burst", "Dam Bursts", pt = { "Barragem Rompida", "Barragens Rompidas" }, es = { "Presa Rota", "Presas Rotas" }, ru = { "Прорыв дамбы", "Прорывы дамб" } },
+		{ "Starvation Siege", "Naval Blockade", "Naval Blockades", pt = { "Bloqueio Naval", "Bloqueios Navais" }, es = { "Bloqueo Naval", "Bloqueos Navales" }, ru = { "Морская блокада", "Морские блокады" } },
+		{ "Traitor Plot", "Great Game Spies", "Great Game Spies", pt = { "Espiões do Grande Jogo", "Espiões do Grande Jogo" }, es = { "Espías del Gran Juego", "Espías del Gran Juego" }, ru = { "Шпионы Большой игры", "Шпионы Большой игры" } },
+	},
+	nations = {
+		{ "Wolf Pack", "War Dogs", "War Dogs", pt = { "Cães de Guerra", "Cães de Guerra" }, es = { "Perros de Guerra", "Perros de Guerra" }, ru = { "Боевые псы", "Боевые псы" } },
+		{ "Flood", "Dam Burst", "Dam Bursts", pt = { "Barragem Rompida", "Barragens Rompidas" }, es = { "Presa Rota", "Presas Rotas" }, ru = { "Прорыв дамбы", "Прорывы дамб" } },
+		{ "Starvation Siege", "Blockade", "Blockades", pt = { "Bloqueio", "Bloqueios" }, es = { "Bloqueo", "Bloqueos" }, ru = { "Блокада", "Блокады" } },
+		{ "Traitor Plot", "Fifth Column", "Fifth Columns", pt = { "Quinta Coluna", "Quintas Colunas" }, es = { "Quinta Columna", "Quintas Columnas" }, ru = { "Пятая колонна", "Пятые колонны" } },
+	},
+}
+for _, e in Eras.list do
+	local cw = Eras.CURSE_WORDS[e.id]
+	if cw ~= nil then
+		local words = table.clone(e.words)
+		for _, w in cw do
+			-- (the lower case first: "your wolf packs" -> "your War Dogs"; "flood" stays a word)
+			local low = string.lower(w[1])
+			if low == "flood" then
+				table.insert(words, { "flood", "flood", "floods" })
+			else
+				table.insert(words, { low, w[2], w[3], pt = w.pt, es = w.es, ru = w.ru })
+			end
+			table.insert(words, w)
+		end
+		e.words = words
 	end
 end
 
