@@ -419,6 +419,12 @@ function MapView.bind_state(self: any, state: any)
 			call(self.layers.fx, "blight", victim, rid, origin, done, tiles)
 		end)
 	end
+	-- (2026-11-26) the curses (Core/SimCurses): wolf packs running, the flood rising, the traitors' province
+	if state.curse_fx ~= nil then
+		self:_connect(state.curse_fx, function(uid, kind, victim, phase, tile, rest)
+			call(self.layers.fx, "curse", uid, kind, victim, phase, tile, rest)
+		end)
+	end
 	self:_connect(state.unit_removed, function(uid, reason)
 		self:_on_unit_removed(uid, reason)
 	end)

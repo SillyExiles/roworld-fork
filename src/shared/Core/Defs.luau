@@ -172,10 +172,43 @@ Defs.N_PLAGUE = 9
 -- (2026-11-07) the rain of fire arrows: fire falls on every nation that isn't the launcher's ally
 -- (Core/SimNukes._firerain_land)
 Defs.N_FIRERAIN = 10
-Defs.NUKE_KIND_COUNT = 11
-Defs.NUKE_NAMES = { [0] = "atom", "hydrogen", "mirv", "warhead", "mega", "scatter", "shell", "airstrike", "slug", "plague", "firerain" }
+-- (2026-11-26) the dark arts of medieval war (Core/SimCurses): a wolf pack loosed on a nation's land, a
+-- flood from broken dikes, a starvation siege and traitors who sell a province
+Defs.N_WOLVES = 11
+Defs.N_FLOOD = 12
+Defs.N_STARVE = 13
+Defs.N_TRAITOR = 14
+Defs.NUKE_KIND_COUNT = 15
+Defs.NUKE_NAMES = {
+	[0] = "atom",
+	"hydrogen",
+	"mirv",
+	"warhead",
+	"mega",
+	"scatter",
+	"shell",
+	"airstrike",
+	"slug",
+	"plague",
+	"firerain",
+	"wolves",
+	"flood",
+	"starve",
+	"traitor",
+}
 --- The munitions a Siege Workshop fires (the rest stay in the code, out of the game).
-Defs.SIEGE_KINDS = { [Defs.N_ATOM] = true, [Defs.N_HYDROGEN] = true, [Defs.N_PLAGUE] = true, [Defs.N_FIRERAIN] = true }
+Defs.SIEGE_KINDS = {
+	[Defs.N_ATOM] = true,
+	[Defs.N_HYDROGEN] = true,
+	[Defs.N_PLAGUE] = true,
+	[Defs.N_FIRERAIN] = true,
+	[Defs.N_WOLVES] = true,
+	[Defs.N_FLOOD] = true,
+	[Defs.N_STARVE] = true,
+	[Defs.N_TRAITOR] = true,
+}
+--- (2026-11-26) The curses (Core/SimCurses): no blast, they strike the nation whose land they land on.
+Defs.CURSE_KINDS = { [Defs.N_WOLVES] = true, [Defs.N_FLOOD] = true, [Defs.N_STARVE] = true, [Defs.N_TRAITOR] = true }
 Defs.NUKE_TITLES = {
 	[0] = "Atom Bomb",
 	"Hydrogen Bomb",
@@ -188,6 +221,10 @@ Defs.NUKE_TITLES = {
 	"Railgun Slug",
 	"Plague",
 	"Fire Arrow Rain",
+	"Wolf Pack",
+	"Flood",
+	"Starvation Siege",
+	"Traitor Plot",
 }
 
 -- Arsenal unlocks an owner holds (Sim.o_unlock bit mask; Data/Arsenal names them). Without its bit
@@ -204,12 +241,14 @@ Defs.UNLOCK = {
 Defs.UNLOCK_ALL = 127
 --- The unlock a structure kind (Defs.S_*) / a munition (Defs.N_*) needs: 0 = none.
 Defs.STRUCT_UNLOCK = { [0] = 0, 0, 0, 0, 0, 0, 8, 16, 32, 0, 0, 0, 0, 0, 0 }
-Defs.NUKE_UNLOCK = { [0] = 0, 0, 0, 0, 1, 2, 8, 16, 32, 0 }
+Defs.NUKE_UNLOCK = { [0] = 0, 0, 0, 0, 1, 2, 8, 16, 32, 0, 0, 0, 0, 0, 0 }
 
 -- Tile flags (GameState.flags / delta "flags")
 Defs.F_FALLOUT = 1
 -- Empires Front: a Border Wall's stones on the tile (they fall when the tile changes hands)
 Defs.F_WALL = 2
+-- (2026-11-26) drowned land: scorched land (F_FALLOUT) a flood left, drawn as water (Core/SimCurses)
+Defs.F_FLOOD = 4
 
 -- Unit removal reasons
 Defs.DEL_ARRIVED = 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Empires Front (2026-11-07): builds src/client/Lang/{Pt,Es,Ru}.luau from tools/lang/texts*.py.
 
-texts1..5 hold T = [(english, pt, es, ru), ...]: the game's English exactly as the UI writes it, with
+texts1..5 and 7 hold T = [(english, pt, es, ru), ...]: the game's English exactly as the UI writes it, with
 %s / %d where code fills in a value and {name} where UIRules.format does. texts6 holds N, the game's
 own names (singular and plural). Checks every entry's placeholders and warns about English base words
 left in a translation (they would turn into the era's English words in game).
@@ -71,7 +71,7 @@ def lower_first_words(s):
 
 def main():
     rows = []
-    for i in range(1, 6):
+    for i in (1, 2, 3, 4, 5, 7):
         mod = load(f"texts{i}")
         for r in mod.T:
             if len(r) != 4:

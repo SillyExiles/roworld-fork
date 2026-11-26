@@ -33,7 +33,7 @@ sim.step = function(self: any, ...)
 	self.o_troops[A] = math.max(self.o_troops[A], self.o_cap[A] * 0.9)
 	return base_step(self, ...)
 end
-expect(Defs.NUKE_NAMES[Defs.N_PLAGUE] == "plague" and Defs.NUKE_NAMES[Defs.N_FIRERAIN] == "firerain" and Defs.NUKE_KIND_COUNT == 11, "the plague and the rain of fire arrows are munitions")
+expect(Defs.NUKE_NAMES[Defs.N_PLAGUE] == "plague" and Defs.NUKE_NAMES[Defs.N_FIRERAIN] == "firerain" and Defs.NUKE_KIND_COUNT == 15, "the plague and the rain of fire arrows are munitions")
 expect(Rules.STRUCT_LIMITS[Defs.S_SILO] == 15 and Rules.UPGRADABLE[Defs.S_SILO] == 0, "Siege Workshops: fifteen at most, no levels")
 expect(R.launch_range(Defs.N_ATOM) > 0, "the bombard has a reach (" .. math.floor(R.launch_range(Defs.N_ATOM)) .. " tiles)")
 

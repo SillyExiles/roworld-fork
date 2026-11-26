@@ -266,7 +266,8 @@ function FalloutGlow._reset(self: any)
 			if x >= W then
 				break
 			end
-			if band(readu8(flags, y * W + x), F_FALLOUT) ~= 0 then
+			local f = readu8(flags, y * W + x)
+			if band(f, F_FALLOUT) ~= 0 and band(f, Defs.F_FLOOD or 4) == 0 then
 				self._was[j * bw + i] = true
 			end
 		end
@@ -295,7 +296,8 @@ function FalloutGlow.on_flags_changed(self: any, changed: { number })
 			continue
 		end
 		local b = j * bw + i
-		local now = band(v % 256, F_FALLOUT) ~= 0
+		-- (2026-11-26: a flood's water doesn't burn: Defs.F_FLOOD)
+		local now = band(v % 256, F_FALLOUT) ~= 0 and band(v % 256, Defs.F_FLOOD or 4) == 0
 		local was = self._was[b] == true
 		if now and not was then
 			self._was[b] = true

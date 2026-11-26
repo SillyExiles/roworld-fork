@@ -279,7 +279,7 @@ function CommandBar._build_sections(self)
 	end
 	self._siege_shown = false
 	for i, k in ipairs(R.ACTIONS) do
-		local b = BuildButton.new(ctx, k, R.HOTKEYS[i])
+		local b = BuildButton.new(ctx, k, R.HOTKEYS[i] or "")
 		b.chosen:Connect(function(kind: string)
 			self.build_chosen:Fire(kind)
 		end)

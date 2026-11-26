@@ -235,7 +235,8 @@ local function set_owner(self: any, t: number, nw: number)
 		local flags = self.flags
 		local f = readu8(flags, t)
 		if bit32.band(f, F_FALLOUT) ~= 0 then
-			f = bit32.band(f, 0xFE)
+			-- (2026-11-26: a flood's water, Defs.F_FLOOD, goes with the scorch)
+			f = bit32.band(f, 0xFA)
 			writeu8(flags, t, f)
 			local d_flags = self.d_flags
 			d_flags[#d_flags + 1] = t * 256 + f

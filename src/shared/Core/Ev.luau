@@ -71,6 +71,11 @@ Ev.BLIGHT = 43 -- victim, rid, origin, done, tiles...
 --- (2026-11-07) the rain of fire arrows shot: owner, kind, start_tick, then (from_tile, to_tile, at_tick)
 --- for each sheaf of arrows (Core/SimNukes._firerain_land; Map/FxLayer.volley draws them flying)
 Ev.VOLLEY = 44
-Ev.COUNT = 45
+--- (2026-11-26) a curse (Core/SimCurses): uid, kind (Defs.N_WOLVES / N_FLOOD / N_STARVE / N_TRAITOR),
+--- victim, phase (0 landed, 1 a step, 2 over), tile, then the kind's own: the wolves' a pack's last tile
+--- and its number (landed: how many packs); the flood's and the traitors' a few tiles it took (the
+--- traitors': the free nation first; landed: the gold they stole); the siege's end tick and who laid it.
+Ev.CURSE = 45
+Ev.COUNT = 46
 
 return Ev

@@ -162,6 +162,20 @@ FxLayer.BLIGHT_PUFF_S = 2.6
 FxLayer.BLIGHT_RING = 5
 FxLayer.BLIGHT_START_RING = 22
 FxLayer.BLIGHT_DONE_RING = 40
+--- (2026-11-26) The curses (Core/SimCurses; FxLayer.curse): a wolf pack's dust and the blood where it
+--- hunts, each pack running from step to step (WOLF_RUN_S, drawn WOLF_SIZE x an arrow); a flood's
+--- spray where the water rises; a starvation siege's smoke over the burned fields and the besieged
+--- capital; the traitors' purple where their province breaks away.
+FxLayer.WOLF_DUST = Color3.fromRGB(150, 130, 105)
+FxLayer.WOLF_BLOOD = Color3.fromRGB(170, 30, 30)
+FxLayer.WOLF_RUN_S = 1.0
+FxLayer.WOLF_SIZE = 1.25
+FxLayer.FLOOD_BLUE = Color3.fromRGB(70, 140, 230)
+FxLayer.FLOOD_FOAM = Color3.fromRGB(200, 230, 255)
+FxLayer.STARVE_AMBER = Color3.fromRGB(200, 140, 50)
+FxLayer.STARVE_SMOKE = Color3.fromRGB(120, 95, 70)
+FxLayer.TRAITOR_PURPLE = Color3.fromRGB(160, 70, 220)
+FxLayer.TRAITOR_GOLD = Color3.fromRGB(255, 215, 90)
 --- The debris a nuke leaves: the sprite, how far out (of the radius) and how many (radius x density)
 FxLayer.DEBRIS_PLAN = {
 	{ kind = "fire", factor = 1.0, density = 1 / 25 },
@@ -501,6 +515,11 @@ function FxLayer.nuke(self: any, kind: number, tile: number, radius: number)
 	if kind == Defs.N_FIRERAIN then
 		return
 	end
+	-- (2026-11-26) the curses land without a blast: their own look (FxLayer.curse does the rest)
+	if Defs.CURSE_KINDS ~= nil and Defs.CURSE_KINDS[kind] then
+		self:curse_landed(kind, tile)
+		return
+	end
 	if kind == Defs.N_PLAGUE then
 		self:plague_cloud(tile, FxLayer.PLAGUE_PUFFS, 6.0)
 		add(self, tile, 0, 10 / k, 0.9, FxLayer.PLAGUE_GREEN, false)
@@ -753,16 +772,156 @@ function FxLayer.blight(self: any, _victim: number, rid: number, origin: number,
 	end
 end
 
+--- (2026-11-26) `n` puffs of smoke tinted `col` around `tile` (spread `spread` tiles), for `life` s.
+function FxLayer.puffs(self: any, tile: number, n: number, spread: number, life: number, col: Color3)
+	local st = self._state
+	if st == nil or tile < 0 then
+		return
+	end
+	local W = st.map.W or Defs.W
+	local u0, v0 = tile % W + 0.5, tile // W + 0.5
+	local now = FrameClock.now()
+	self._plague_seq = (self._plague_seq or 0) + 1
+	for i = 1, n do
+		if #self._debris >= FxLayer.DEBRIS_MAX then
+			break
+		end
+		local seed = self._plague_seq * 104729 + i
+		local ang = FxLayer.seeded_random(seed) * math.pi * 2
+		local d = FxLayer.seeded_random(seed + 0x10000) * spread
+		table.insert(self._debris, {
+			u = u0 + math.cos(ang) * d,
+			v = v0 + math.sin(ang) * d,
+			t0 = now + FxLayer.seeded_random(seed + 0x30000) * 0.4,
+			row = FxLayer.BURSTS[if i % 3 == 0 then "smoke" else "big_smoke"],
+			life = life,
+			fade_in = 0.15,
+			fade_out = 0.6,
+			col = col,
+		})
+	end
+end
+
+--- (2026-11-26) A curse landing at `tile` (Core/SimCurses): the wolves' howl (a grey ring and dust),
+--- the flood's breach (blue rings and spray), the siege's fires (amber), the traitors' plot (purple
+--- and a glint of gold).
+function FxLayer.curse_landed(self: any, kind: number, tile: number)
+	local st = self._state
+	if st == nil or tile < 0 then
+		return
+	end
+	local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+	if kind == Defs.N_WOLVES then
+		add(self, tile, 0, 18 / k, 1.6, FxLayer.WOLF_DUST, false)
+		add(self, tile, 0, 9 / k, 1.0, FxLayer.WOLF_BLOOD, false)
+		self:puffs(tile, 6, 4, 2.5, FxLayer.WOLF_DUST)
+	elseif kind == Defs.N_FLOOD then
+		add(self, tile, 0, 30 / k, 2.0, FxLayer.FLOOD_BLUE, false)
+		add(self, tile, 0, 16 / k, 1.3, FxLayer.FLOOD_FOAM, false)
+		self:puffs(tile, 8, 6, 2.5, FxLayer.FLOOD_FOAM)
+	elseif kind == Defs.N_STARVE then
+		add(self, tile, 0, 26 / k, 2.0, FxLayer.STARVE_AMBER, false)
+		self:puffs(tile, 10, 10, 5.0, FxLayer.STARVE_SMOKE)
+		local W = st.map.W or Defs.W
+		self:burst("building", tile % W + 0.5, tile // W + 0.5)
+	elseif kind == Defs.N_TRAITOR then
+		add(self, tile, 0, 22 / k, 1.8, FxLayer.TRAITOR_PURPLE, false)
+		add(self, tile, 0, 8 / k, 1.0, FxLayer.TRAITOR_GOLD, true)
+		self:puffs(tile, 5, 3, 2.5, FxLayer.TRAITOR_PURPLE)
+	end
+	local cam = self.view.rig
+	local x, y = cam:tile_to_screen(tile)
+	if cam:on_screen(x, y, 200) then
+		cam:add_shake(if kind == Defs.N_FLOOD then 0.3 else 0.12)
+	end
+end
+
+--- (2026-11-26) A curse's step (GameState.curse_fx; Core/SimCurses, Ev.CURSE): a wolf pack runs from
+--- its last tile (`rest[1]`) to `tile`, raising dust and blood; a flood's water reaches `rest`; the
+--- traitors' province takes `rest` (after the free nation's id); a siege's end. Phase 2: it is over.
+function FxLayer.curse(self: any, _uid: number, kind: number, _victim: number, phase: number, tile: number, rest: { number })
+	local st = self._state
+	if st == nil then
+		return
+	end
+	local W = st.map.W or Defs.W
+	local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+	local now = FrameClock.now()
+	if kind == Defs.N_WOLVES then
+		if phase ~= 1 or tile < 0 then
+			return
+		end
+		local from = rest[1] or tile
+		if from >= 0 and from ~= tile and #self._arrows < FxLayer.VOLLEY_MAX then
+			table.insert(self._arrows, {
+				u0 = from % W + 0.5,
+				v0 = from // W + 0.5,
+				u1 = tile % W + 0.5,
+				v1 = tile // W + 0.5,
+				t0 = now,
+				t1 = now + FxLayer.WOLF_RUN_S,
+				h = 0,
+				flat = true,
+				size = FxLayer.WOLF_SIZE,
+				content = SiegeArt.content(Defs.N_WOLVES),
+			})
+		end
+		self:puffs(tile, 1, 1.5, 1.6, FxLayer.WOLF_DUST)
+		if (rest[2] or 0) == 1 or FxLayer.seeded_random(tile) < 0.35 then
+			add(self, tile, 0, 5 / k, 0.7, FxLayer.WOLF_BLOOD, false)
+		end
+	elseif kind == Defs.N_FLOOD then
+		for i, t in rest do
+			if t >= 0 then
+				add(self, t, 0, 6 / k, 1.0, FxLayer.FLOOD_BLUE, false)
+				if i % 2 == 1 then
+					self:puffs(t, 1, 1.5, 1.5, FxLayer.FLOOD_FOAM)
+				end
+			end
+		end
+		if phase == 2 and tile >= 0 then
+			add(self, tile, 0, 36 / k, 1.6, FxLayer.FLOOD_BLUE, false)
+		end
+	elseif kind == Defs.N_TRAITOR then
+		for i = 2, #rest do
+			local t = rest[i]
+			if t >= 0 then
+				add(self, t, 0, 5 / k, 0.9, FxLayer.TRAITOR_PURPLE, false)
+			end
+		end
+		if phase == 2 and tile >= 0 then
+			add(self, tile, 0, 34 / k, 1.8, FxLayer.TRAITOR_PURPLE, false)
+			self:puffs(tile, 6, 5, 3.0, FxLayer.TRAITOR_PURPLE)
+		end
+	end
+end
+
 --- (Empires Front 2026-11-06) The sick nations' capitals give off the plague's green, now and then.
+--- (2026-11-26: and the besieged capitals the siege's smoke, GameState.starving)
 function FxLayer._plague_tick(self: any, now: number)
 	local st = self._state
-	if st == nil or st.plague == nil or next(st.plague) == nil then
+	if st == nil or st.plague == nil then
+		return
+	end
+	local hungry = st.starving ~= nil and next(st.starving) ~= nil
+	if next(st.plague) == nil and not hungry then
 		return
 	end
 	if now - (self._plague_at or 0) < FxLayer.PLAGUE_EVERY_S then
 		return
 	end
 	self._plague_at = now
+	if hungry then
+		for id, p in st.starving do
+			if p.until_tick > st.tick then
+				local o = st:get_owner(id)
+				local t = if o ~= nil then tonumber(o.spawn_tile) or -1 else -1
+				if t >= 0 and st:tile_owner(t) == id then
+					self:puffs(t, 2, 4, 3.5, FxLayer.STARVE_SMOKE)
+				end
+			end
+		end
+	end
 	for id, p in st.plague do
 		if p.until_tick > st.tick then
 			local o = st:get_owner(id)
@@ -1473,7 +1632,7 @@ local function arrows_step(self: any, cam: any, now: number)
 	local sc, cu, cv = cam.scale, cam.cu, cam.cv
 	local vp = cam:viewport_size()
 	local vw, vh = vp.X, vp.Y
-	local w = math.clamp(FxLayer.VOLLEY_ARROW_WORLD / k * sc, FxLayer.VOLLEY_ARROW_MIN_PX, FxLayer.VOLLEY_ARROW_MAX_PX)
+	local w0 = math.clamp(FxLayer.VOLLEY_ARROW_WORLD / k * sc, FxLayer.VOLLEY_ARROW_MIN_PX, FxLayer.VOLLEY_ARROW_MAX_PX)
 	local n, keep = 0, 0
 	for i = 1, #list do
 		local a = list[i]
@@ -1482,7 +1641,10 @@ local function arrows_step(self: any, cam: any, now: number)
 		end
 		keep += 1
 		list[keep] = a
-		if now < a.t0 or content == nil then
+		-- (2026-11-26: a wolf pack runs on the same pool: its own sprite, size, upright: FxLayer.curse)
+		local c = a.content or content
+		local w = if a.size ~= nil then w0 * a.size else w0
+		if now < a.t0 or c == nil then
 			continue
 		end
 		local s = (now - a.t0) / math.max(a.t1 - a.t0, 0.05)
@@ -1495,7 +1657,7 @@ local function arrows_step(self: any, cam: any, now: number)
 		-- (along the arc: the sprite points up and to the right, 45 degrees)
 		local dxs = a.u1 - a.u0
 		local dys = (a.v1 - a.v0) - a.h * 4 * (1 - 2 * s)
-		local rot = math.deg(math.atan2(dys, dxs)) + 45
+		local rot = if a.flat then 0 else math.deg(math.atan2(dys, dxs)) + 45
 		n += 1
 		local g = pool[n]
 		if g == nil then
@@ -1506,13 +1668,13 @@ local function arrows_step(self: any, cam: any, now: number)
 			img.ResampleMode = Enum.ResamplerMode.Pixelated
 			img.ZIndex = FxLayer.Z + 3
 			img.Parent = self.root
-			g = { img = img, vis = true, w = -1, set = false }
+			g = { img = img, vis = true, w = -1, content = nil }
 			pool[n] = g
 		end
 		local img = g.img
-		if not g.set then
-			g.set = true
-			img.ImageContent = content
+		if g.content ~= c then
+			g.content = c
+			img.ImageContent = c
 		end
 		if not g.vis then
 			g.vis = true

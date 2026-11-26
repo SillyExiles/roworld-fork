@@ -33,6 +33,7 @@ local SimStructures = require("./SimStructures")
 local SimNaval = require("./SimNaval")
 local SimWarships = require("./SimWarships")
 local SimNukes = require("./SimNukes")
+local SimCurses = require("./SimCurses")
 local SimArsenal = require("./SimArsenal")
 local Era = require("./Era")
 local SimEconomy = require("./SimEconomy")
@@ -58,6 +59,7 @@ SimStructures.install(Sim)
 SimNaval.install(Sim)
 SimWarships.install(Sim)
 SimNukes.install(Sim)
+SimCurses.install(Sim)
 SimArsenal.install(Sim)
 SimEconomy.install(Sim)
 SimDiplomacy.install(Sim)
@@ -159,6 +161,7 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 	Coop.check()
 	self:_init_warships()
 	self:_init_nukes()
+	self:_init_curses()
 	self:_init_arsenal()
 	self:_init_economy()
 	self:_init_diplomacy()
@@ -593,6 +596,8 @@ function Sim.snapshot(self: any): { [string]: any }
 		-- (2026-11-06) the new players: safe from the siege weapons
 		rookies = self:rookie_rows(),
 		plague_uses = self:plague_use_rows(),
+		-- (2026-11-26) the starvation sieges: {owner, until_tick, who laid it} (Core/SimCurses)
+		starve = self:starve_rows(),
 	}
 end
 
@@ -1723,6 +1728,10 @@ function Sim._income_of(self: any, id: number): number
 	end
 	-- (2026-11-07) the small catch up once someone runs away with the map (Rules.catchup_income)
 	local catchup = Rules.catchup_income(kind, self:land_share(id), self._max_share or 0)
+	-- (2026-11-26) a starvation siege cuts it (Core/SimCurses)
+	if self.o_starve_until ~= nil and self.o_starve_until[id] > self.tick then
+		mult *= 1.0 - Rules.STARVE_GOLD_CUT
+	end
 	return (Rules.passive_income(kind, self.o_tiles[id]) + land + catchup) * mult
 end
 

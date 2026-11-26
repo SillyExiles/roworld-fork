@@ -1132,14 +1132,19 @@ local function build(K_LIN: number, into: any?): any
 	--- Atom 750k, hydrogen 5M, MIRV 25M (+15M per MIRV launched in the match; see nuke_cost()).
 	--- (Arsenal: mega 2.5M, scattershot 3.75M; a shell, an air strike and a railgun slug are free —
 	--- their battery, airfield or railgun is the price.)
-	Rules.NUKE_COST = zt({ 750000, 5000000, 25000000, 0, 2500000, 3750000, 0, 0, 0, 1200000, 9000000 })
+	--- (2026-11-26: the curses, Core/SimCurses: wolves 2M, flood 3M, starvation siege 2.5M, traitors 3.5M;
+	--- the era's in Data/Eras)
+	Rules.NUKE_COST = zt({ 750000, 5000000, 25000000, 0, 2500000, 3750000, 0, 0, 0, 1200000, 9000000, 2000000, 3000000, 2500000, 3500000 })
 	Rules.MIRV_COST_STEP = 15000000
 	--- nukeMagnitudes (full-size tiles): atom 12/30, hydrogen 80/100, warhead 12/18 (inner / outer).
 	--- (Arsenal: mega = twice an atom bomb's radii, four times its ground; scattershot's own crater is
 	--- an atom bomb's; a shell, an air strike and a slug have one blast disc and take no land.)
 	--- (the plague: no blast; its outer radius is only the target ring)
-	Rules.NUKE_INNER_FULL = f32t({ 12.0, 80.0, 0.0, 12.0, 24.0, 12.0, 0.0, 0.0, 0.0, 0.0, 5.0 })
-	Rules.NUKE_OUTER_FULL = f32t({ 30.0, 100.0, 0.0, 18.0, 60.0, 30.0, 1.5, 15.0, 5.0, 4.0, 12.0 })
+	--- (2026-11-26, the curses: no blast. The wolves' and the traitors' outer radius is only the target
+	--- ring; the flood's is how far from where it lands the water reaches, its inner radius how far
+	--- inland; the starvation siege's how far round it the Farms burn.)
+	Rules.NUKE_INNER_FULL = f32t({ 12.0, 80.0, 0.0, 12.0, 24.0, 12.0, 0.0, 0.0, 0.0, 0.0, 5.0, 0.0, 12.0, 0.0, 0.0 })
+	Rules.NUKE_OUTER_FULL = f32t({ 30.0, 100.0, 0.0, 18.0, 60.0, 30.0, 1.5, 15.0, 5.0, 4.0, 12.0, 8.0, 40.0, 30.0, 12.0 })
 	--- Outer blast radius in our tiles (UI displays trunc(NUKE_RADIUS[kind])).
 	Rules.NUKE_RADIUS = f32t({
 		30.0 / K_LIN,
@@ -1153,13 +1158,18 @@ local function build(K_LIN: number, into: any?): any
 		5.0 / K_LIN,
 		4.0 / K_LIN,
 		9.0 / K_LIN,
+		8.0 / K_LIN,
+		40.0 / K_LIN,
+		30.0 / K_LIN,
+		12.0 / K_LIN,
 	})
 	--- SAMs always hit what they can reach; the MIRV carrier itself can't be intercepted (nor can a
 	--- shell, an air strike or a slug).
 	--- (Empires Front 2026-11-06: a Watchtower stops only the fire (the hydrogen kind); the bombard (the
 	--- atom kind) and the plague can't be stopped, only softened by Walls, Fortresses and Temples.)
 	--- (2026-11-07: nor the rain of fire arrows)
-	Rules.NUKE_INTERCEPT_P = f32t({ 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0 })
+	--- (2026-11-26: nor the curses: no tower stops a wolf pack, a flood, an army or a spy)
+	Rules.NUKE_INTERCEPT_P = f32t({ 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 })
 	--- (2026-11-07) A Watchtower of SAM_HEAVY_LEVEL or more also stops one shot of the weapons nothing
 	--- else stops (SAM_HEAVY_KINDS: the bombard, the plague; and of a rain of fire arrows, every sheaf
 	--- of the volley falling within its reach on its owner's or its friends' land), then waits
@@ -1179,7 +1189,8 @@ local function build(K_LIN: number, into: any?): any
 	Rules.NUKE_TARGETABLE_FULL = 150.0
 	--- nukeSpeed (full-size tiles per tick): atom / hydrogen 10, MIRV 15, warhead 22.
 	--- (Arsenal: mega / scattershot 10 like the bombs; shell 6, air strike 8, slug 80.)
-	Rules.NUKE_SPEED_FULL = f32t({ 10.0, 10.0, 15.0, 22.0, 10.0, 10.0, 6.0, 8.0, 80.0, 6.0, 12.0 })
+	--- (2026-11-26: the wolves run 4, the flood 7, the besieging army marches 5, the spies ride 6)
+	Rules.NUKE_SPEED_FULL = f32t({ 10.0, 10.0, 15.0, 22.0, 10.0, 10.0, 6.0, 8.0, 80.0, 6.0, 12.0, 4.0, 7.0, 5.0, 6.0 })
 	--- MIRV: 350 warheads within 1500 full-size tiles of the aim, on the target's land.
 	Rules.MIRV_WARHEADS = 350
 	Rules.MIRV_SPREAD = trunc(1500.0 / K_LIN)
@@ -1335,12 +1346,79 @@ local function build(K_LIN: number, into: any?): any
 		return math.floor(Rules.nuke_cost("firerain") * Rules.FIRERAIN_COST_GROWTH ^ math.max(0, uses or 0))
 	end
 	--- The weapons a player may fire only so often a match: Defs.N_* -> uses allowed.
-	Rules.LIMITED_USES = { [Defs.N_PLAGUE] = Rules.PLAGUE_MAX_USES, [Defs.N_FIRERAIN] = Rules.FIRERAIN_MAX_USES }
+	Rules.LIMITED_USES = {
+		[Defs.N_PLAGUE] = Rules.PLAGUE_MAX_USES,
+		[Defs.N_FIRERAIN] = Rules.FIRERAIN_MAX_USES,
+		[Defs.N_WOLVES] = 5,
+		[Defs.N_FLOOD] = 5,
+		[Defs.N_STARVE] = 5,
+		[Defs.N_TRAITOR] = 5,
+	}
+
+	-- ---------------------------------------------------------------------------------------------
+	-- (2026-11-26) The curses (Core/SimCurses): the dark arts of medieval war, fired from a Siege
+	-- Workshop at a nation's land like the plague (no tower stops them, a new player is safe from them,
+	-- aimed at an ally they break the alliance). Each LIMITED_USES a player a match, CURSE_COST_GROWTH x
+	-- dearer each time.
+	-- ---------------------------------------------------------------------------------------------
+	Rules.CURSE_COST_GROWTH = 1.5
+	--- A curse whose target lost the land it was aimed at while it flew (drowned, taken) strikes the
+	--- target's land nearest it within CURSE_RETARGET full-size tiles.
+	Rules.CURSE_RETARGET = 25.0
+	--- The wolf pack: WOLVES_PACKS packs roam the struck nation's land for WOLVES_TICKS, each moving
+	--- WOLVES_STRIDE_FULL tiles every WOLVES_STEP ticks (a ragged walk over its land, turning away from
+	--- its edges); while they roam it loses WOLVES_BITE of its troops a second for each pack, and every
+	--- Farm within WOLVES_MAUL_FULL of a pack takes WOLVES_MAUL_DMG (the herds: it loses a level at 0
+	--- health, or is torn down at level 1).
+	Rules.WOLVES_TICKS = 600
+	Rules.WOLVES_PACKS = 3
+	Rules.WOLVES_STEP = 10
+	Rules.WOLVES_STRIDE_FULL = 4.0
+	Rules.WOLVES_BITE = 0.0018
+	Rules.WOLVES_MAUL_FULL = 7.0
+	Rules.WOLVES_MAUL_DMG = 220
+	--- The flood (the dikes broken): from the water (sea, lake or river) within its outer radius of where
+	--- it lands, the water rises over the struck nation's land up to its inner radius inland, one tile
+	--- deeper every FLOOD_WAVE ticks: the land drowns (free, waste: scorched land for Rules.SCORCH_TICKS,
+	--- Defs.F_FLOOD), the buildings on it are swept away, and the troops on it drown (the nation keeps
+	--- ((left / before) ^ FLOOD_TROOP_POW) of its army). At most FLOOD_MAX_SHARE of its land.
+	Rules.FLOOD_WAVE = 5
+	Rules.FLOOD_TROOP_POW = 3.0
+	Rules.FLOOD_MAX_SHARE = 0.3
+	--- The starvation siege: the struck nation raises no troops for STARVE_TICKS, loses STARVE_LOSS_PER_S
+	--- of its army a second, its gold income falls by STARVE_GOLD_CUT, and the Farms within the siege's
+	--- outer radius of where it lands burn (torn down).
+	Rules.STARVE_TICKS = 900
+	Rules.STARVE_LOSS_PER_S = 0.003
+	Rules.STARVE_GOLD_CUT = 0.5
+	--- The traitors: the province where they land breaks away (TRAITOR_LAND_SHARE of the nation's land,
+	--- at least Rules.PLAGUE_LAND_MIN tiles, over TRAITOR_LAND_TICKS) as a free nation, the launcher's
+	--- ally when alliances allow, its garrison going with it; and they bring the launcher
+	--- TRAITOR_GOLD of the nation's treasury.
+	Rules.TRAITOR_LAND_SHARE = 0.18
+	Rules.TRAITOR_LAND_TICKS = 150
+	Rules.TRAITOR_GOLD = 0.15
+	--- The free nation's colour: the old empire's, TRAITOR_TINT of the way to the traitors' purple.
+	Rules.TRAITOR_TINT = 0.4
+	--- (2026-11-26) A curse's price after `uses` of it by the player: the era's, half again dearer each time.
+	function Rules.curse_cost(kind_name: string, uses: number?): number
+		return math.floor(Rules.nuke_cost(kind_name) * Rules.CURSE_COST_GROWTH ^ math.max(0, uses or 0))
+	end
 
 	--- (2026-11-06) Each Siege Workshop reloads each weapon on its own: a bombard fired leaves its fire
 	--- and its plague loaded. SIEGE_RELOAD ticks per weapon (index Defs.N_*): the bombard 40 s, fire
 	--- 75 s, the plague 2 minutes. Five workshops fire five of each before any of them waits.
-	Rules.SIEGE_RELOAD = { [Defs.N_ATOM] = 400, [Defs.N_HYDROGEN] = 750, [Defs.N_PLAGUE] = 1200, [Defs.N_FIRERAIN] = 1200 }
+	--- (2026-11-26: the curses 90 s each)
+	Rules.SIEGE_RELOAD = {
+		[Defs.N_ATOM] = 400,
+		[Defs.N_HYDROGEN] = 750,
+		[Defs.N_PLAGUE] = 1200,
+		[Defs.N_FIRERAIN] = 1200,
+		[Defs.N_WOLVES] = 900,
+		[Defs.N_FLOOD] = 900,
+		[Defs.N_STARVE] = 900,
+		[Defs.N_TRAITOR] = 900,
+	}
 	function Rules.siege_reload(kind: number): number
 		return Rules.SIEGE_RELOAD[kind] or Rules.RELOAD_TICKS[Defs.S_SILO]
 	end
@@ -1395,6 +1473,8 @@ local function build(K_LIN: number, into: any?): any
 			return Rules.plague_cost(plague_uses)
 		elseif k == Defs.N_FIRERAIN then
 			return Rules.firerain_cost(plague_uses)
+		elseif Defs.CURSE_KINDS[k] then
+			return Rules.curse_cost(kind_name, plague_uses)
 		end
 		-- (the share in whole percents, so the price shown and the price paid agree while borders move)
 		local pct = math.floor(math.clamp(tonumber(share) or 0, 0, 1) * 100)
@@ -1517,7 +1597,7 @@ local function build(K_LIN: number, into: any?): any
 	-- ---------------------------------------------------------------------------------------------
 	--- Munitions that fly a straight line (a shell, a bomber's run, a railgun slug); the others fly
 	--- the nuke arc (nuke_arc).
-	Rules.NUKE_FLAT = zt({ false, false, false, false, false, false, true, true, true, false, false })
+	Rules.NUKE_FLAT = zt({ false, false, false, false, false, false, true, true, true, false, false, false, false, false, false })
 	--- The structure a munition leaves from (Defs.S_*): bombs a silo, an air strike an airfield, a slug
 	--- a railgun. (Shells are fired by the battery itself; warheads come off a MIRV or a scattershot.)
 	Rules.NUKE_LAUNCHER = zt({
@@ -1530,6 +1610,10 @@ local function build(K_LIN: number, into: any?): any
 		Defs.S_ARTILLERY,
 		Defs.S_AIRFIELD,
 		Defs.S_RAILGUN,
+		Defs.S_SILO,
+		Defs.S_SILO,
+		Defs.S_SILO,
+		Defs.S_SILO,
 		Defs.S_SILO,
 		Defs.S_SILO,
 	})

@@ -127,7 +127,20 @@ local NUKE_PLAIN = { [Defs.N_SHELL] = true }
 --- the map: its volley is drawn, FxLayer.volley).
 local NUKE_HIDDEN = { [Defs.N_FIRERAIN] = true }
 --- Munitions drawn bigger than the others.
-local NUKE_SCALE = { [Defs.N_MEGA] = 1.5, [Defs.N_SHELL] = 0.75, [Defs.N_SLUG] = 1.2, [Defs.N_ATOM] = 1.2, [Defs.N_HYDROGEN] = 1.3, [Defs.N_PLAGUE] = 1.3, [Defs.N_FIRERAIN] = 1.3 }
+local NUKE_SCALE = {
+	[Defs.N_MEGA] = 1.5,
+	[Defs.N_SHELL] = 0.75,
+	[Defs.N_SLUG] = 1.2,
+	[Defs.N_ATOM] = 1.2,
+	[Defs.N_HYDROGEN] = 1.3,
+	[Defs.N_PLAGUE] = 1.3,
+	[Defs.N_FIRERAIN] = 1.3,
+	-- (2026-11-26) the curses (Core/SimCurses)
+	[Defs.N_WOLVES or 11] = 1.4,
+	[Defs.N_FLOOD or 12] = 1.3,
+	[Defs.N_STARVE or 13] = 1.3,
+	[Defs.N_TRAITOR or 14] = 1.3,
+}
 
 type Sprite = {
 	frame: ImageLabel,

@@ -81,6 +81,8 @@ local SIGNALS = {
 	"blaze_started", -- (uid, owner, tile, radius, start_tick, spread_ticks) Empires Front Ev.BLAZE: fire spreads
 	"blight_spread", -- (victim, rid, origin, done, tiles) Empires Front Ev.BLIGHT: the plague's land breaking away
 	"volley_shot", -- (owner, kind, start_tick, rows {from, to, at}) Empires Front Ev.VOLLEY: the rain of fire arrows shot
+	"curse_fx", -- (uid, kind, victim, phase, tile, rest) Empires Front Ev.CURSE: a curse landed / moved on / ended (Core/SimCurses)
+	"starve_changed", -- (id) Empires Front: a starvation siege was laid on a nation or lifted (GameState.starving)
 }
 GameState.SIGNAL_NAMES = SIGNALS
 
@@ -259,6 +261,10 @@ function GameState.new(world: any?)
 	self.plague_used = {} :: { [number]: number }
 	--- (2026-11-07) and the rain of fire arrows
 	self.firerain_used = {} :: { [number]: number }
+	--- (2026-11-26) and the curses (Core/SimCurses): kind (Defs.N_*) -> owner -> uses
+	self.curse_used = {} :: { [number]: { [number]: number } }
+	--- (2026-11-26) the nations under a starvation siege: { until_tick, source }
+	self.starving = {} :: { [number]: { until_tick: number, source: number } }
 	--- owner id -> the tick its next Reinforcements call is ready (Ev.REINFORCE; absent: now)
 	self.reinforce_ready = {} :: { [number]: number }
 	self.attacks = {} :: { [number]: AttackInfo }
@@ -1030,6 +1036,19 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 	for _, row in snap.plague_uses or {} do
 		self.plague_used[tonumber(row[1]) or 0] = tonumber(row[2]) or 0
 		self.firerain_used[tonumber(row[1]) or 0] = tonumber(row[3]) or 0
+		-- (2026-11-26) the curses' uses: wolves, flood, starvation siege, traitors
+		for i, k in { Defs.N_WOLVES, Defs.N_FLOOD, Defs.N_STARVE, Defs.N_TRAITOR } do
+			local u = tonumber(row[3 + i]) or 0
+			if u > 0 then
+				local t = self.curse_used[k] or {}
+				self.curse_used[k] = t
+				t[tonumber(row[1]) or 0] = u
+			end
+		end
+	end
+	for _, row in snap.starve or {} do
+		local id = tonumber(row[1]) or 0
+		self.starving[id] = { until_tick = tonumber(row[2]) or 0, source = tonumber(row[3]) or 0 }
 	end
 	self.loaded = true
 	self.snapshot_loaded:Fire()
@@ -1401,8 +1420,13 @@ end
 
 HANDLERS[Ev.PLAGUE_USES] = function(self, e)
 	local id = tonumber(e[2]) or 0
-	if tonumber(e[4]) == Defs.N_FIRERAIN then
+	local k = tonumber(e[4]) or Defs.N_PLAGUE
+	if k == Defs.N_FIRERAIN then
 		self.firerain_used[id] = tonumber(e[3]) or 0
+	elseif Defs.CURSE_KINDS[k] then
+		local t = self.curse_used[k] or {}
+		self.curse_used[k] = t
+		t[id] = tonumber(e[3]) or 0
 	else
 		self.plague_used[id] = tonumber(e[3]) or 0
 	end
@@ -1414,8 +1438,40 @@ function GameState.siege_uses(self: GameState, id: number, kind: number): number
 		return self.firerain_used[id] or 0
 	elseif kind == Defs.N_PLAGUE then
 		return self.plague_used[id] or 0
+	elseif Defs.CURSE_KINDS[kind] then
+		local t = self.curse_used[kind]
+		return if t ~= nil then t[id] or 0 else 0
 	end
 	return 0
+end
+
+--- (2026-11-26) Whether nation `id` is under a starvation siege now (Core/SimCurses).
+function GameState.is_starving(self: GameState, id: number): boolean
+	local p = self.starving[id]
+	return p ~= nil and p.until_tick > self.tick
+end
+
+--- (2026-11-26) A curse landed, moved on or ended (Core/SimCurses, Ev.CURSE): uid, kind, victim, phase
+--- (0 landed, 1 step, 2 over), tile, then the kind's own values (`rest`). A starvation siege's start and
+--- end also set GameState.starving.
+HANDLERS[Ev.CURSE] = function(self, e)
+	local kind = tonumber(e[3]) or -1
+	local victim = tonumber(e[4]) or 0
+	local phase = tonumber(e[5]) or 0
+	if kind == Defs.N_STARVE and victim > 0 then
+		if phase == 0 then
+			self.starving[victim] = { until_tick = tonumber(e[7]) or 0, source = tonumber(e[8]) or 0 }
+			self.starve_changed:Fire(victim)
+		elseif phase == 2 then
+			self.starving[victim] = nil
+			self.starve_changed:Fire(victim)
+		end
+	end
+	local rest = {}
+	for i = 7, #e do
+		table.insert(rest, tonumber(e[i]) or -1)
+	end
+	self.curse_fx:Fire(tonumber(e[2]) or 0, kind, victim, phase, tonumber(e[6]) or -1, rest)
 end
 
 --- How many times `id` sent the plague this match (Rules.plague_cost doubles with each).

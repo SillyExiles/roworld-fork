@@ -40,9 +40,12 @@ UIRules.__index = UIRules
 -- bombard, fire and the plague; the weapons' slots show once the player has a workshop: CommandBar)
 UIRules.BUILD_KINDS = { "city", "mine", "market", "port", "factory", "defense", "forge", "warship", "wall", "barracks", "farm", "temple", "palace", "university", "sam", "silo" }
 -- (2026-11-07: and the rain of fire arrows)
-UIRules.NUKE_KINDS = { "atom", "hydrogen", "plague", "firerain" }
+-- (2026-11-26: and the curses, Core/SimCurses: the wolf pack, the flood, the starvation siege, the traitors)
+UIRules.NUKE_KINDS = { "atom", "hydrogen", "plague", "firerain", "wolves", "flood", "starve", "traitor" }
+--- (2026-11-26) The curses: aimed at a nation's land, no blast.
+UIRules.CURSES = { wolves = true, flood = true, starve = true, traitor = true }
 --- Hotkeys 1..9, 0 in this order.
-UIRules.ACTIONS = { "city", "mine", "market", "port", "factory", "defense", "forge", "warship", "wall", "barracks", "farm", "temple", "palace", "university", "sam", "silo", "atom", "hydrogen", "plague", "firerain" }
+UIRules.ACTIONS = { "city", "mine", "market", "port", "factory", "defense", "forge", "warship", "wall", "barracks", "farm", "temple", "palace", "university", "sam", "silo", "atom", "hydrogen", "plague", "firerain", "wolves", "flood", "starve", "traitor" }
 UIRules.HOTKEYS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/" }
 --- The Arsenal's kinds (Data/Arsenal: unlocked with Stars or Robux), in the order of its tray:
 --- structures, munitions launched like a nuke (the last two from their own structure: strikes), and
@@ -73,6 +76,10 @@ UIRules.TITLES = {
 	hydrogen = "Hydrogen Bomb",
 	plague = "Plague",
 	firerain = "Fire Arrow Rain",
+	wolves = "Wolf Pack",
+	flood = "Flood",
+	starve = "Starvation Siege",
+	traitor = "Traitor Plot",
 	mirv = "MIRV",
 	artillery = "Artillery",
 	airfield = "Airfield",
@@ -106,6 +113,10 @@ UIRules.SHORT = {
 	hydrogen = "Fire",
 	plague = "Plague",
 	firerain = "Arrow Rain",
+	wolves = "Wolves",
+	flood = "Flood",
+	starve = "Hunger",
+	traitor = "Traitors",
 	mirv = "MIRV",
 	artillery = "Artillery",
 	airfield = "Airfield",
@@ -138,6 +149,11 @@ UIRules.BLURBS = {
 	hydrogen = "Fire that spreads over {fire_r} tiles in {fire_s} s, burning land and buildings as it goes. SAMs can shoot it down; Walls and Fortresses halve the damage. Reloads in {fire_cd} s.",
 	plague = "Strikes the nation it lands on: it loses {plague_pct}% of its troops a second for {plague_s} s, raises none for {plague_halt} s, loses {plague_gold}% of its gold at once, and the land the plague spreads over ({plague_land}% of theirs) breaks away as an independent nation, taking its garrison along. Their neighbours may catch it too (yours, if you border them). Nothing eases it; only a SAM of level 10 can shoot it down. Up to 5 times a match: its price grows by half each time. Reloads in {plague_cd} s.",
 	firerain = "Fire arrows rain on every nation that isn't your ally or teammate, all at once: {rain_n} fires on each (more on the big), half of them on their buildings, each blowing a crater and spreading fire that leaves their land waste, or sets it free as a new nation, and burns their buildings down. Your friends are spared. It falls hardest on the mightiest (a tenth of the map or more): more fires, a third of their army lost, and their provinces rise as free nations. Only a SAM of level 10 shields the land in its reach. Up to 5 times a match: its price grows by half each time. Reloads in {rain_cd} s.",
+	-- (2026-11-26) the curses (Core/SimCurses)
+	wolves = "Looses {wolves_n} wolf packs on the nation it lands on: for {wolves_s} s they roam its land, killing {wolves_pct}% of its troops a second and mauling the Farms they pass. No tower stops them. Up to 5 times a match: its price grows by half each time. Reloads in {wolves_cd} s.",
+	flood = "Breaks the dikes: aimed at a nation's land near a river, a lake or the sea, the water rises over its land within {flood_r} tiles, up to {flood_d} tiles inland. The land drowns and stays waste for {scorch_s} s, the buildings on it are swept away and its troops drown. No tower stops it. Up to 5 times a match: its price grows by half each time. Reloads in {flood_cd} s.",
+	starve = "Lays siege to the nation it lands on: for {starve_s} s its army raises no troops and loses {starve_pct}% a second, its gold income falls by {starve_gold}%, and its Farms within {starve_r} tiles burn. No tower stops it. Up to 5 times a match: its price grows by half each time. Reloads in {starve_cd} s.",
+	traitor = "Bribed traitors raise the province where they land: {traitor_land}% of the nation's land breaks away as an independent nation, your ally when alliances allow, taking its garrison along, and they bring you {traitor_gold}% of its treasury. No tower stops them. Up to 5 times a match: its price grows by half each time. Reloads in {traitor_cd} s.",
 	mirv = "Splits into up to {mirv_n} warheads that rain over one nation.",
 	artillery = "Shells every enemy within {art_r} tiles on its own: their troops, and the structures it reaches.",
 	airfield = "Flies Air Strikes on any spot within {air_r} tiles. Rearms in {air_s} s.",
@@ -250,6 +266,22 @@ function UIRules._blurb(kind: string): string
 		plague_land = tostring(math.floor((R.PLAGUE_LAND_SHARE or 0) * 100 + 0.5)),
 		plague_gold = tostring(math.floor((R.PLAGUE_GOLD_LOSS or 0) * 100 + 0.5)),
 		share_pct = tostring(math.floor((R.SIEGE_SHARE_COST or 0) * 10 + 0.5)),
+		-- (2026-11-26) the curses
+		wolves_n = tostring(R.WOLVES_PACKS or 3),
+		wolves_s = tostring((R.WOLVES_TICKS or 600) // Defs.TICK_RATE),
+		wolves_pct = string.format("%.1f", (R.WOLVES_BITE or 0) * (R.WOLVES_PACKS or 3) * 100),
+		wolves_cd = tostring(R.siege_reload(Defs.N_WOLVES) // Defs.TICK_RATE),
+		flood_r = tostring(Defs.round(R.NUKE_RADIUS[Defs.N_FLOOD] or 0)),
+		flood_d = tostring(Defs.round((R.nuke_radii(Defs.N_FLOOD)))),
+		flood_cd = tostring(R.siege_reload(Defs.N_FLOOD) // Defs.TICK_RATE),
+		starve_s = tostring((R.STARVE_TICKS or 900) // Defs.TICK_RATE),
+		starve_pct = string.format("%.1f", (R.STARVE_LOSS_PER_S or 0) * 100),
+		starve_gold = tostring(math.floor((R.STARVE_GOLD_CUT or 0) * 100 + 0.5)),
+		starve_r = tostring(Defs.round(R.NUKE_RADIUS[Defs.N_STARVE] or 0)),
+		starve_cd = tostring(R.siege_reload(Defs.N_STARVE) // Defs.TICK_RATE),
+		traitor_land = tostring(math.floor((R.TRAITOR_LAND_SHARE or 0) * 100 + 0.5)),
+		traitor_gold = tostring(math.floor((R.TRAITOR_GOLD or 0) * 100 + 0.5)),
+		traitor_cd = tostring(R.siege_reload(Defs.N_TRAITOR) // Defs.TICK_RATE),
 	})
 end
 
@@ -326,12 +358,52 @@ function UIRules.troop_rate_text(per_second: number): string
 	return "+" .. T().fmt_troops(math.max(per_second, 0.0)) .. "/s"
 end
 
+--- (2026-11-26) Whether a flood aimed at `tile` finds water to rise from (Core/SimCurses.flood_ok, on
+--- the client's map): a sea, lake or river tile within its reach touching `victim`'s land.
+function UIRules.flood_ok(s: any, tile: number, victim: number): boolean
+	local map = s and s.map
+	if map == nil or victim <= 0 or tile < 0 then
+		return false
+	end
+	local R = Rules()
+	local r = (R.NUKE_RADIUS and R.NUKE_RADIUS[Defs.N_FLOOD]) or 0
+	local W, H = map.W, map.H
+	local cx, cy = tile % W, tile // W
+	local ri = math.ceil(r)
+	local r2 = r * r
+	for dy = -ri, ri do
+		local y = cy + dy
+		if y < 0 or y >= H then
+			continue
+		end
+		for dx = -ri, ri do
+			local x = cx + dx
+			if x < 0 or x >= W or dx * dx + dy * dy > r2 then
+				continue
+			end
+			local w = y * W + x
+			if map:is_water(w) then
+				if
+					(x > 0 and s:tile_owner(w - 1) == victim)
+					or (x < W - 1 and s:tile_owner(w + 1) == victim)
+					or (y > 0 and s:tile_owner(w - W) == victim)
+					or (y < H - 1 and s:tile_owner(w + W) == victim)
+				then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 --- Aimed at a target tile and launched (the bombs, and the Arsenal's munitions).
 function UIRules.is_nuke(kind: string): boolean
 	return kind == "atom"
 		or kind == "hydrogen"
 		or kind == "plague"
 		or kind == "firerain"
+		or UIRules.CURSES[kind] == true
 		or kind == "mirv"
 		or kind == "mega"
 		or kind == "scatter"
@@ -1245,6 +1317,15 @@ function UIRules._placement_exact(self: any, kind: string, tile: number): { [str
 		if UIRules.launcher(kind) == Defs.S_SILO and not UIRules.is_strike(kind) then
 			if kind == "plague" and own == 0 then
 				out.reason = "Aim the plague at a nation"
+				return out
+			end
+			-- (2026-11-26) the curses: at a nation; the flood where water touches its land
+			if UIRules.CURSES[kind] and own == 0 then
+				out.reason = "Aim it at a nation's land"
+				return out
+			end
+			if kind == "flood" and not UIRules.flood_ok(s, tile, own) then
+				out.reason = "No river, lake or sea near enough to flood it"
 				return out
 			end
 			-- (2026-11-07) the rain of fire arrows: at an enemy (it falls on all of them at once)

@@ -396,6 +396,17 @@ function UIAdvisor.on_nuke_detonated(
 		self:_note_intercept(kind, owner_id, sam_owner)
 		return
 	end
+	-- (2026-11-26) a curse lands without a blast: a muffled thud (the flood a splash of the blast)
+	if Defs.CURSE_KINDS ~= nil and Defs.CURSE_KINDS[kind] then
+		if near or mine then
+			if kind == Defs.N_FLOOD then
+				ctx:sfx("explosion", if mine then -4.0 else -8.0, 0.0, 0.6)
+			else
+				ctx:sfx("intercept", if mine then -2.0 else -7.0, 0.0, 0.6)
+			end
+		end
+		return
+	end
 	if near or mine then
 		ctx:sfx("explosion", if mine then 0.0 else -3.0)
 	end

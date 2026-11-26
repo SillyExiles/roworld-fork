@@ -43,6 +43,9 @@ function SiegeArt.sprite_of(kind: number): string?
 		return set.plague
 	elseif kind == Defs.N_FIRERAIN then
 		return set.firerain or set.hydrogen
+	elseif Defs.CURSE_KINDS ~= nil and Defs.CURSE_KINDS[kind] then
+		-- (2026-11-26) the curses: a wolf, floodwater, the besiegers' torch, the traitor's dagger
+		return set[Defs.NUKE_NAMES[kind]]
 	end
 	return nil
 end

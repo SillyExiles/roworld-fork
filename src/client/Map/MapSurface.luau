@@ -38,6 +38,8 @@ local Cosmetics: any = if IS_ROBLOX
 
 local F_FALLOUT: number = Defs.F_FALLOUT
 local F_WALL: number = Defs.F_WALL or 2
+-- (2026-11-26) drowned land: a flood's water over scorched land (Core/SimCurses)
+local F_FLOOD: number = Defs.F_FLOOD or 4
 
 local band = bit32.band
 local readu8, writeu8 = buffer.readu8, buffer.writeu8
@@ -933,7 +935,19 @@ function MapSurface.tile_pixel(self: MapSurface, i: number): number
 	local flags = self._flags :: buffer
 	local W, N = self.W, self.N
 	local x = i % W
-	if band(readu8(flags, i), F_FALLOUT) ~= 0 then
+	local fl = readu8(flags, i)
+	if band(fl, F_FALLOUT) ~= 0 and band(fl, F_FLOOD) ~= 0 then
+		-- (2026-11-26) floodwater: a muddy blue with ripples (hash noise), lighter crests now and then
+		local y = i // W
+		local h = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+		h -= math.floor(h)
+		if h > 0.88 then
+			return pack(0.55 * 255, 0.68 * 255, 0.8 * 255, 255)
+		end
+		local nz = h * 0.06
+		return pack((0.2 + nz) * 255, (0.36 + nz) * 255, (0.55 + nz) * 255, 255)
+	end
+	if band(fl, F_FALLOUT) ~= 0 then
 		-- scorched ground: ash grey (0.27, 0.26, 0.25) + hash noise * 0.08, a char-dark speck now and
 		-- then, opaque (2026-11-07: it was a radioactive green, RoWorld's fallout; the fire over it is
 		-- FalloutGlow's while it burns)

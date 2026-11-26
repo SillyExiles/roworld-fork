@@ -225,7 +225,16 @@ function AlertBanner._refresh(self)
 	else
 		local p = UITheme.core("Rules").NUKE_INTERCEPT_P
 		local stop = if type(p) == "table" and (p[kind] or 1) <= 0 then " · only a level-10 tower stops it" else ""
-		self._title:set_text(if kind == Defs.N_PLAGUE then "PLAGUE!" elseif kind == Defs.N_FIRERAIN then "FIRE RAIN!" else "UNDER SIEGE!")
+		-- (2026-11-26: and the curses)
+		self._title:set_text(
+			if kind == Defs.N_PLAGUE then "PLAGUE!"
+				elseif kind == Defs.N_FIRERAIN then "FIRE RAIN!"
+				elseif kind == Defs.N_WOLVES then "WOLVES!"
+				elseif kind == Defs.N_FLOOD then "FLOOD!"
+				elseif kind == Defs.N_STARVE then "SIEGE!"
+				elseif kind == Defs.N_TRAITOR then "TRAITORS!"
+				else "UNDER SIEGE!"
+		)
 		self._detail:set_text(string.format("%s from %s · lands in %ds%s", what, s:owner_name(from), secs, stop))
 	end
 	self.panel:reset_size()

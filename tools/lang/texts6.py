@@ -42,6 +42,11 @@ N = [
     ("Warhead", "Warheads", "Projétil", "Projéteis", "Proyectil", "Proyectiles", "Снаряд", "Снаряды"),
     ("Missile", "Missiles", "Projétil", "Projéteis", "Proyectil", "Proyectiles", "Снаряд", "Снаряды"),
     ("Plague", "Plagues", "Peste", "Pestes", "Peste", "Pestes", "Чума", "Чума"),
+    # (2026-11-26) the curses (Core/SimCurses)
+    ("Wolf Pack", "Wolf Packs", "Alcateia", "Alcateias", "Manada de Lobos", "Manadas de Lobos", "Волчья стая", "Волчьи стаи"),
+    ("Flood", "Floods", "Inundação", "Inundações", "Inundación", "Inundaciones", "Наводнение", "Наводнения"),
+    ("Starvation Siege", "Starvation Sieges", "Cerco pela Fome", "Cercos pela Fome", "Asedio por Hambre", "Asedios por Hambre", "Осада голодом", "Осады голодом"),
+    ("Traitor Plot", "Traitor Plots", "Traição", "Traições", "Traición", "Traiciones", "Измена", "Измены"),
     ("Fire Arrow Rain", "Fire Arrow Rains", "Chuva de Flechas de Fogo", "Chuvas de Flechas de Fogo", "Lluvia de Flechas de Fuego", "Lluvias de Flechas de Fuego", "Дождь огненных стрел", "Дожди огненных стрел"),
     ("Air Strike", "Air Strikes", "Carga de Cavalaria", "Cargas de Cavalaria", "Carga de Caballería", "Cargas de Caballería", "Кавалерийский удар", "Кавалерийские удары"),
     ("Railgun Shot", "Railgun Shots", "Tiro de Cerco", "Tiros de Cerco", "Disparo de Asedio", "Disparos de Asedio", "Осадный выстрел", "Осадные выстрелы"),

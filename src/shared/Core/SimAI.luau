@@ -972,6 +972,8 @@ function SimAI:_consider_nuke(sim, id: number, age: number)
 			break
 		end
 	end
+	-- (2026-11-26) the curses (Core/SimCurses), now and then: one it can pay for that suits the target
+	local curse = self:_pick_curse(sim, id, best, can)
 	if
 		(foes >= 2 or mighty)
 		and sim:siege_uses(id, Defs.N_FIRERAIN) < Rules.FIRERAIN_MAX_USES
@@ -987,6 +989,8 @@ function SimAI:_consider_nuke(sim, id: number, age: number)
 		and can(Defs.N_PLAGUE, 1.5)
 	then
 		kind = Defs.N_PLAGUE
+	elseif curse >= 0 then
+		kind = curse
 	elseif big and can(Defs.N_HYDROGEN, 1.5) then
 		kind = Defs.N_HYDROGEN
 	elseif can(Defs.N_ATOM, 1.0) then
@@ -1007,6 +1011,44 @@ function SimAI:_consider_nuke(sim, id: number, age: number)
 			sim:intent_attack(id, sim.sc_tile[best], 0.3)
 		end
 	end
+end
+
+--- (2026-11-26) A curse for target `p` (Core/SimCurses), half the time: the traitors on a big nation,
+--- the wolves on a big army, a starvation siege on one not besieged yet, a flood where water touches
+--- its land within reach; one of those it can pay for (`can`) and may still send, at random. -1: none.
+function SimAI:_pick_curse(sim, id: number, p: number, can: (number, number) -> boolean): number
+	if sim.curse_uses == nil or Rules.siege_unlock_left(sim.playing_since, sim.tick) > 0 then
+		return -1
+	end
+	local LA = sim.R.LEGACY_AREA
+	local function left(k: number): boolean
+		return sim:curse_uses(id, k) < (Rules.LIMITED_USES[k] or 0)
+	end
+	local pick = {}
+	if sim.o_tiles[p] > 1200 * LA and left(Defs.N_TRAITOR) and can(Defs.N_TRAITOR, 1.4) then
+		table.insert(pick, Defs.N_TRAITOR)
+	end
+	if sim.o_troops[p] > sim.o_troops[id] * 0.5 and left(Defs.N_WOLVES) and can(Defs.N_WOLVES, 1.3) then
+		table.insert(pick, Defs.N_WOLVES)
+	end
+	if not sim:is_starving(p) and left(Defs.N_STARVE) and can(Defs.N_STARVE, 1.3) then
+		table.insert(pick, Defs.N_STARVE)
+	end
+	local flood = left(Defs.N_FLOOD) and can(Defs.N_FLOOD, 1.3)
+	-- (no roll of the dice when there is nothing to pick: the AI's other choices stay as they were)
+	if #pick == 0 and not flood then
+		return -1
+	end
+	if sim.rng:randi() % 2 ~= 0 then
+		return -1
+	end
+	if flood and self:_nuke_target(sim, id, p, Defs.N_FLOOD) >= 0 then
+		table.insert(pick, Defs.N_FLOOD)
+	end
+	if #pick == 0 then
+		return -1
+	end
+	return pick[sim.rng:randi() % #pick + 1]
 end
 
 function SimAI:_nuke_target(sim, id: number, p: number, kind: number): number
@@ -1050,11 +1092,24 @@ function SimAI:_nuke_target(sim, id: number, p: number, kind: number): number
 			return -1
 		end
 	end
+	-- (2026-11-26) the flood: only where water touches the target's land within its reach
+	if kind == Defs.N_FLOOD then
+		local wet = {}
+		for _, c in cands do
+			if sim:flood_ok(c, p) then
+				table.insert(wet, c)
+			end
+		end
+		cands = wet
+		if #cands == 0 then
+			return -1
+		end
+	end
 	-- MIRV warheads only ever land on the target's own land.
 	local radius = sim.R.NUKE_RADIUS[kind]
 	for _ = 1, math.min(#cands, 6) do
 		local c = cands[sim.rng:randi() % #cands + 1]
-		if kind == Defs.N_MIRV or self:_blast_safe(sim, id, c, radius + 2.0 * sim.R.LEGACY_LIN) then
+		if kind == Defs.N_MIRV or Defs.CURSE_KINDS[kind] or self:_blast_safe(sim, id, c, radius + 2.0 * sim.R.LEGACY_LIN) then
 			return c
 		end
 	end

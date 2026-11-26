@@ -56,6 +56,9 @@ local N_PLAGUE = Defs.N_PLAGUE
 local N_FIRERAIN = Defs.N_FIRERAIN
 local F_FALLOUT = Defs.F_FALLOUT
 local F_WALL = Defs.F_WALL
+-- (2026-11-26) the curses (Core/SimCurses) and the water a flood leaves on scorched land
+local CURSE_KINDS = Defs.CURSE_KINDS
+local F_FLOOD = Defs.F_FLOOD
 local S_TEMPLE = Defs.S_TEMPLE
 
 local SimNukes = {}
@@ -161,6 +164,8 @@ function SimNukes.install(C)
 			return self.o_firerain_used[id] or 0
 		elseif kind == N_PLAGUE then
 			return self.o_plague_used[id] or 0
+		elseif CURSE_KINDS[kind] then
+			return self:curse_uses(id, kind)
 		end
 		return 0
 	end
@@ -170,14 +175,19 @@ function SimNukes.install(C)
 		return self.o_plague_used[id] or 0
 	end
 
-	--- Snapshot rows: { owner, plague uses, rain of fire arrows uses } of those who sent either.
+	--- Snapshot rows: { owner, plague uses, rain of fire arrows uses, then (2026-11-26) the curses'
+	--- uses: wolves, flood, starvation siege, traitors } of those who sent any.
 	function C:plague_use_rows(): { { number } }
 		local out = {}
 		for id = 1, self.owner_total do
 			local n = self.o_plague_used[id]
 			local f = self.o_firerain_used[id]
-			if n > 0 or f > 0 then
-				table.insert(out, { id, n, f })
+			local w = self:curse_uses(id, Defs.N_WOLVES)
+			local fl = self:curse_uses(id, Defs.N_FLOOD)
+			local st = self:curse_uses(id, Defs.N_STARVE)
+			local tr = self:curse_uses(id, Defs.N_TRAITOR)
+			if n > 0 or f > 0 or w > 0 or fl > 0 or st > 0 or tr > 0 then
+				table.insert(out, { id, n, f, w, fl, st, tr })
 			end
 		end
 		return out
@@ -335,6 +345,15 @@ function SimNukes.install(C)
 			self:msg(id, Defs.MSG_INFO, "Aim the plague at a nation's land")
 			return false
 		end
+		-- (2026-11-26) the curses: at a nation's land; the flood where water touches it (Core/SimCurses)
+		if CURSE_KINDS[kind] and tg <= 0 then
+			self:msg(id, Defs.MSG_INFO, string.format("Aim the %s at a nation's land", string.lower(nuke_title(kind))))
+			return false
+		end
+		if kind == Defs.N_FLOOD and not self:flood_ok(t, tg) then
+			self:msg(id, Defs.MSG_INFO, "The flood needs water near its target: a river, a lake or the sea")
+			return false
+		end
 		-- (2026-11-07) the rain of fire arrows: aimed at an enemy's land (it spares the launcher's friends)
 		if kind == N_FIRERAIN and (tg <= 0 or self:allied(id, tg)) then
 			self:msg(id, Defs.MSG_INFO, "Aim the rain of fire arrows at an enemy's land")
@@ -429,6 +448,8 @@ function SimNukes.install(C)
 		elseif kind == N_FIRERAIN then
 			self.o_firerain_used[id] += 1
 			self:ev({ Ev.PLAGUE_USES, id, self.o_firerain_used[id], N_FIRERAIN })
+		elseif CURSE_KINDS[kind] then
+			self:_curse_used(id, kind)
 		end
 		table.insert(silo.shots, self:shot_stamp(silo, if siege then kind else nil))
 		self:ev({ Ev.STRUCT_SHOTS, silo.sid, table.clone(silo.shots) })
@@ -475,7 +496,7 @@ function SimNukes.install(C)
 				end
 			end
 		end
-		if kind ~= N_MIRV and kind ~= N_PLAGUE and kind ~= N_FIRERAIN then
+		if kind ~= N_MIRV and kind ~= N_PLAGUE and kind ~= N_FIRERAIN and not CURSE_KINDS[kind] then
 			self:_break_nuked_alliances(id, t, kind)
 		end
 		self:_on_nuke_launched(id, tg, kind)
@@ -560,6 +581,8 @@ function SimNukes.install(C)
 					self:_strike(n) -- (a shell, an air strike, a slug: SimArsenal)
 				elseif n.kind == N_PLAGUE then
 					self:_plague_land(n)
+				elseif CURSE_KINDS[n.kind] then
+					self:_curse_land(n) -- (2026-11-26: Core/SimCurses)
 				elseif n.kind == N_FIRERAIN then
 					-- (the volley's lead arrow: its fires are the volley's, _firerain_tick)
 					self:ev({ Ev.BOOM, n.uid, n.kind, n.to_tile, 1, n.owner })
@@ -601,6 +624,8 @@ function SimNukes.install(C)
 		if #self.firerain > 0 then
 			self:_firerain_tick()
 		end
+		-- (2026-11-26) the wolf packs, the floods, the starvation sieges (Core/SimCurses)
+		self:_curses_tick()
 	end
 
 	-- SAM targeting: every non-friendly finished SAM plans, for each
@@ -1120,7 +1145,8 @@ function SimNukes.install(C)
 				until_[t] = nil
 				local f = readu8(flags, t)
 				if bit32.band(f, F_FALLOUT) ~= 0 and readi32(owner, t * 4) == 0 then
-					f = bit32.band(f, bit32.bnot(F_FALLOUT))
+					-- (2026-11-26: and a flood's water drains away with it)
+					f = bit32.band(f, bit32.bnot(F_FALLOUT + F_FLOOD))
 					writeu8(flags, t, f)
 					table.insert(self.d_flags, t * 256 + f)
 					self.fallout_count -= 1
@@ -1821,10 +1847,13 @@ function SimNukes.install(C)
 			taken = 0,
 			until_tick = self.tick + ticks,
 			fire = opts ~= nil and opts.fire == true,
+			-- (2026-11-26) the traitors' province (Core/SimCurses): purple, allied to `src`, told as Ev.CURSE
+			traitor = opts ~= nil and opts.traitor == true,
+			uid = if opts ~= nil then opts.uid or 0 else 0,
 		}
 		self:_blight_push(b, t)
 		table.insert(self.blights, b)
-		if not b.fire then
+		if not b.fire and not b.traitor then
 			self:ev({ Ev.BLIGHT, victim, 0, t, 0 })
 		end
 	end
@@ -2008,7 +2037,10 @@ function SimNukes.install(C)
 					continue
 				end
 				if b.rid == 0 then
-					b.rid = if b.fire then math.max(0, self:_fire_nation(b, t)) else self:_blight_nation(b)
+					b.rid = if b.fire
+						then math.max(0, self:_fire_nation(b, t))
+						elseif b.traitor then math.max(0, self:_traitor_nation(b, t))
+						else self:_blight_nation(b)
 					if b.rid == 0 then
 						b.keys, b.tiles = {}, {}
 						break
@@ -2052,7 +2084,14 @@ function SimNukes.install(C)
 			end
 			local done = tick >= b.until_tick or b.taken >= b.budget or #b.keys == 0 or self.o_alive[victim] ~= 1
 			-- (where the front went: up to PLAGUE_FX_TILES of the tiles taken, spread over them)
-			if (#took > 0 or done) and not b.fire then
+			if (#took > 0 or done) and b.traitor then
+				local e = { Ev.CURSE, b.uid, Defs.N_TRAITOR, victim, if done then 2 else 1, b.at, rid }
+				local m = math.min(#took, Rules.PLAGUE_FX_TILES)
+				for j = 1, m do
+					table.insert(e, took[math.max(1, math.floor(j * #took / m))])
+				end
+				self:ev(e)
+			elseif (#took > 0 or done) and not b.fire then
 				local e = { Ev.BLIGHT, victim, rid, b.at, if done then 1 else 0 }
 				local m = math.min(#took, Rules.PLAGUE_FX_TILES)
 				for j = 1, m do
@@ -2067,7 +2106,12 @@ function SimNukes.install(C)
 					self:msg(
 						victim,
 						Defs.MSG_BAD,
-						string.format(if b.fire then "The uprising took %d tiles of your land" else "The plague took %d tiles of your land", b.taken)
+						string.format(
+							if b.fire then "The uprising took %d tiles of your land"
+								elseif b.traitor then "The traitors took %d tiles of your land"
+								else "The plague took %d tiles of your land",
+							b.taken
+						)
 					)
 				end
 				continue
